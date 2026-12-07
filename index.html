@@ -1,0 +1,2330 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OGM e-Satış PDF → Excel &amp; İstif Eşleştirme Stüdyosu</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- PDF.js (Legacy UMD build for rock-solid local & web compatibility) -->
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
+
+  <!-- ExcelJS (Full cell fill, border, number format & styling support) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --bg-surface: rgba(15, 23, 42, 0.72);
+      --bg-surface-solid: #0f172a;
+      --bg-elevated: rgba(30, 41, 59, 0.65);
+      --bg-hover: rgba(51, 65, 85, 0.45);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-emerald: #10b981;
+      --accent-emerald-glow: rgba(16, 185, 129, 0.22);
+      --accent-cyan: #06b6d4;
+      --accent-indigo: #6366f1;
+      --row-preset-bg: rgba(245, 158, 11, 0.18);
+      --row-preset-border: rgba(245, 158, 11, 0.45);
+      --row-preset-text: #fcd34d;
+      --shadow-card: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+      --table-header-bg: #0c1322;
+    }
+
+    html.light {
+      --bg-base: #f1f5f9;
+      --bg-surface: rgba(255, 255, 255, 0.88);
+      --bg-surface-solid: #ffffff;
+      --bg-elevated: rgba(241, 245, 249, 0.9);
+      --bg-hover: rgba(226, 232, 240, 0.65);
+      --border-subtle: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-emerald: #059669;
+      --accent-emerald-glow: rgba(5, 150, 105, 0.14);
+      --accent-cyan: #0284c7;
+      --accent-indigo: #4f46e5;
+      --row-preset-bg: #fef3c7;
+      --row-preset-border: #f59e0b;
+      --row-preset-text: #92400e;
+      --shadow-card: 0 14px 34px -12px rgba(15, 23, 42, 0.1);
+      --table-header-bg: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Ambient AI-Glow Mesh Background */
+    .ambient-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ambient-mesh::before {
+      content: '';
+      position: absolute;
+      top: -18%;
+      left: -10%;
+      width: 55vw;
+      height: 55vw;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 68%);
+      filter: blur(60px);
+    }
+    .ambient-mesh::after {
+      content: '';
+      position: absolute;
+      bottom: -22%;
+      right: -12%;
+      width: 52vw;
+      height: 52vw;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.14) 0%, transparent 68%);
+      filter: blur(70px);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Top Glass Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      border-radius: 18px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #10b981 0%, #06b6d4 55%, #6366f1 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--text-primary) 20%, #34d399 65%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 1px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+    html.light .live-pill {
+      color: #047857;
+      background: rgba(5, 150, 105, 0.1);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #ffffff;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-icon {
+      padding: 9px;
+      width: 38px;
+      height: 38px;
+    }
+
+    /* Bento Upload Grid */
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .upload-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .drop-card {
+      position: relative;
+      border-radius: 20px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px dashed var(--border-strong);
+      padding: 22px 24px;
+      transition: all 0.22s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .drop-card:hover,
+    .drop-card.dragover {
+      border-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.06);
+      transform: translateY(-2px);
+    }
+
+    .drop-card.loaded {
+      border-style: solid;
+      border-color: rgba(16, 185, 129, 0.42);
+    }
+
+    .drop-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(99, 102, 241, 0.14);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.25);
+    }
+    html.light .step-badge {
+      color: #4338ca;
+      background: rgba(79, 70, 229, 0.09);
+    }
+
+    .step-badge.emerald {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.28);
+    }
+    html.light .step-badge.emerald {
+      color: #047857;
+      background: rgba(5, 150, 105, 0.1);
+    }
+
+    .drop-icon-wrap {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--accent-emerald);
+      flex-shrink: 0;
+    }
+
+    .drop-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-top: 8px;
+      color: var(--text-primary);
+    }
+
+    .drop-desc {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .file-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+    }
+
+    .file-name-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.77rem;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 290px;
+    }
+
+    /* Auction Metadata Strip */
+    .meta-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 13px 18px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 18px;
+    }
+
+    .meta-banner.visible {
+      display: flex;
+    }
+
+    .meta-items {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .meta-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .meta-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .meta-val {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Alert / Warning Strip */
+    .alert-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      font-size: 0.82rem;
+      margin-bottom: 18px;
+    }
+    html.light .alert-strip {
+      color: #92400e;
+      background: #fef3c7;
+    }
+    .alert-strip.visible {
+      display: flex;
+    }
+
+    /* KPI Bento Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-top: 6px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Workspace Table Card */
+    .workspace-card {
+      border-radius: 20px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.83rem;
+      padding: 8px 12px 8px 34px;
+      border-radius: 10px;
+      width: 240px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-emerald);
+    }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn.active {
+      background: var(--bg-surface-solid);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .checkbox-label input {
+      accent-color: var(--accent-emerald);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Data Grid */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      max-height: 640px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.84rem;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--table-header-bg);
+    }
+
+    th {
+      padding: 12px 14px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      transition: background-color 0.12s ease;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    /* Row where İstif No was already numeric in PDF */
+    tbody tr.preset-istif-row {
+      background: var(--row-preset-bg);
+    }
+    tbody tr.preset-istif-row td {
+      border-bottom-color: var(--row-preset-border);
+    }
+    tbody tr.preset-istif-row:hover {
+      filter: brightness(1.04);
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .num-col {
+      text-align: right;
+    }
+
+    .center-col {
+      text-align: center;
+    }
+
+    /* Editable Cell Input */
+    .cell-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 4px 7px;
+      color: inherit;
+      font-family: inherit;
+      font-size: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .cell-input:hover {
+      border-color: var(--border-strong);
+      background: rgba(148, 163, 184, 0.08);
+    }
+
+    .cell-input:focus {
+      outline: none;
+      border-color: var(--accent-emerald);
+      background: var(--bg-surface-solid);
+      box-shadow: 0 0 0 3px var(--accent-emerald-glow);
+    }
+
+    .cell-input.mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .cell-input.num-col {
+      text-align: right;
+    }
+
+    .cell-input.center-col {
+      text-align: center;
+    }
+
+    .row-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .row-tag.preset {
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--row-preset-text);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .row-tag.matched {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+    html.light .row-tag.matched {
+      color: #047857;
+    }
+
+    .row-tag.empty {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-muted);
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 64px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    .empty-state-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-emerald);
+      margin-bottom: 14px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 820px;
+      max-height: 85vh;
+      border-radius: 20px;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .footer-sig {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-mesh"></div>
+
+  <div class="app-shell">
+    <!-- Top Glass Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M8 13h8"/>
+            <path d="M8 17h5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">OGM e-Satış PDF → Excel Stüdyosu</div>
+          <div class="brand-sub">
+            <span class="live-pill"><span class="pulse-dot"></span> %100 Tarayıcı İçi (Çevrimdışı)</span>
+            <span>Koordinat Bazlı Ayrıştırıcı &amp; Akıllı İstif Eşleştirme</span>
+            <span style="opacity:0.45;">•</span>
+            <span style="font-weight:700;color:var(--text-primary);">Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn" id="btnReport" disabled title="Emval bazlı eşleştirme özetini görüntüle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          Eşleştirme Özeti
+        </button>
+        <button class="btn" id="btnReset" title="Tüm yüklü dosyaları temizle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+          Sıfırla
+        </button>
+        <button class="btn btn-icon" id="btnTheme" title="Aydınlık / Koyu Tema Değiştir">
+          <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dual Dropzone Bento Grid -->
+    <section class="upload-grid">
+      <!-- Dropzone 1: PDF -->
+      <div class="drop-card" id="pdfDropzone" tabindex="0" role="button" aria-label="OGM e-Satış İlan PDF Yükle">
+        <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden />
+        <div class="drop-card-top">
+          <div>
+            <span class="step-badge emerald">1. Adım · İlan Belgesi</span>
+            <h2 class="drop-title">OGM e-Satış Satış Öncesi Bilgi Cetveli (.PDF)</h2>
+            <p class="drop-desc">Global (GLB) veya karma ilanı sürükleyin. <code>GLB</code> satırlarının tahmini adet/m³ değerleri silinir; daha önceden ihaleye çıkmış istifler otomatik renklenir.</p>
+          </div>
+          <div class="drop-icon-wrap">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+        </div>
+        <div class="file-status-bar">
+          <span class="file-name-tag" id="pdfFileName">Henüz PDF seçilmedi (tıklayın veya sürükleyin)</span>
+          <span id="pdfStatusBadge" style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">Bekleniyor</span>
+        </div>
+      </div>
+
+      <!-- Dropzone 2: Second Excel -->
+      <div class="drop-card" id="xlsxDropzone" tabindex="0" role="button" aria-label="ORBİS İstif Excel Yükle">
+        <input type="file" id="xlsxInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden />
+        <div class="drop-card-top">
+          <div>
+            <span class="step-badge">2. Adım · İsteğe Bağlı Eşleştirme</span>
+            <h2 class="drop-title">ORBİS Barkodlu İcmal / İstif Listesi (.XLSX)</h2>
+            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralayıp ilgili partilere işler.</p>
+          </div>
+          <div class="drop-icon-wrap" style="color: var(--accent-cyan);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/><line x1="15" y1="9" x2="15" y2="21"/>
+            </svg>
+          </div>
+        </div>
+        <div class="file-status-bar">
+          <span class="file-name-tag" id="xlsxFileName">Henüz Excel seçilmedi (sadece PDF çevirisi için boş bırakabilirsiniz)</span>
+          <span id="xlsxStatusBadge" style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">Opsiyonel</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Extracted Auction Metadata Banner -->
+    <div class="meta-banner" id="metaBanner">
+      <div class="meta-items">
+        <div class="meta-chip">
+          <span class="meta-label">Bölge Müdürlüğü</span>
+          <span class="meta-val" id="metaBolge">—</span>
+        </div>
+        <div class="meta-chip">
+          <span class="meta-label">İşletme Müdürlüğü</span>
+          <span class="meta-val" id="metaIsletme">—</span>
+        </div>
+        <div class="meta-chip">
+          <span class="meta-label">İhale Tarihi &amp; Saati</span>
+          <span class="meta-val mono" id="metaTarih">—</span>
+        </div>
+        <div class="meta-chip">
+          <span class="meta-label">İhale Yeri</span>
+          <span class="meta-val" id="metaYer">—</span>
+        </div>
+      </div>
+      <span class="row-tag preset" id="metaPdfTotalBadge">PDF Doğrulandı</span>
+    </div>
+
+    <!-- Warning Banner -->
+    <div class="alert-strip" id="alertStrip">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <span id="alertText"></span>
+      </div>
+      <button class="btn" style="padding:5px 10px;font-size:0.76rem;" onclick="document.getElementById('btnReport').click()">Detay Gör</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Toplam Parti</span>
+          <span style="color:var(--accent-emerald);">●</span>
+        </div>
+        <div class="kpi-value" id="kpiTotalParti">0</div>
+        <div class="kpi-sub" id="kpiTotalSub">PDF yüklendiğinde güncellenir</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>İlanda İstifi Belli (Renkli)</span>
+          <span style="color:#f59e0b;">●</span>
+        </div>
+        <div class="kpi-value" id="kpiPresetCount">0</div>
+        <div class="kpi-sub">Excel çıktısında sarı dolgulu</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Excel'den İşlenen / Dolu</span>
+          <span style="color:var(--accent-cyan);">●</span>
+        </div>
+        <div class="kpi-value" id="kpiFilledCount">0</div>
+        <div class="kpi-sub" id="kpiUnmatchedSub">0 boş / bekleyen parti</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Toplam Adet / Hacim (M³)</span>
+          <span style="color:var(--accent-indigo);">●</span>
+        </div>
+        <div class="kpi-value" id="kpiTotals">0 / 0,000</div>
+        <div class="kpi-sub">Canlı tablo toplamı</div>
+      </div>
+    </section>
+
+    <!-- Interactive Data Table & Export Toolbar -->
+    <section class="workspace-card">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" class="search-input" id="searchInput" placeholder="Parti, istif, emval veya depo ara..." />
+          </div>
+
+          <div class="filter-pills" id="filterPills">
+            <button class="pill-btn active" data-filter="all">Tümü (<span id="cntAll">0</span>)</button>
+            <button class="pill-btn" data-filter="preset">İlanda Belli (<span id="cntPreset">0</span>)</button>
+            <button class="pill-btn" data-filter="matched">Excel'den Dolan (<span id="cntMatched">0</span>)</button>
+            <button class="pill-btn" data-filter="empty">Boş Kalan (<span id="cntEmpty">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <label class="checkbox-label" title="Excel tablosunun üstüne Bölge, İşletme ve İhale Tarih başlığını ekler">
+            <input type="checkbox" id="chkIncludeMeta" checked />
+            <span>Üst Başlık Ekle</span>
+          </label>
+
+          <button class="btn btn-primary" id="btnExportExcel" disabled>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Excel İndir (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th class="center-col" style="width:74px;">Sıra No</th>
+              <th style="min-width:155px;">Satış Yeri</th>
+              <th style="min-width:245px;">Cinsi, Nevi, Boy ve Sınıf</th>
+              <th class="center-col" style="width:115px;">İstif No</th>
+              <th class="center-col" style="width:105px;">Parti No</th>
+              <th class="num-col" style="width:105px;">Adet</th>
+              <th class="num-col" style="width:125px;">M³</th>
+              <th class="center-col" style="width:130px;">Durum</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr>
+              <td colspan="8">
+                <div class="empty-state">
+                  <div class="empty-state-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                  </div>
+                  <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'ini yükleyin</div>
+                  <div style="font-size:0.82rem;margin-top:4px;">1 parti veya 100+ partilik çok sayfalı ilanlar otomatik ayrıştırılır. Ardından isterseniz ORBİS istif Excel'ini yükleyerek boş partileri otomatik doldurabilirsiniz.</div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="footer-sig" style="font-weight:600;letter-spacing:0.01em;">
+      Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü
+    </div>
+  </div>
+
+  <!-- Reconciliation Summary Modal -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="font-size:1rem;font-weight:700;">Emval Bazlı Eşleştirme ve Stok Özeti</h3>
+        <button class="btn btn-icon" id="btnCloseModal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body" id="reportModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    // Configure PDF.js without external cross-origin worker issues on file://
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+    }
+
+    // Application State
+    const state = {
+      pdfFileName: '',
+      xlsxFileName: '',
+      meta: {
+        bolge: '',
+        isletme: '',
+        tarih: '',
+        saat: '',
+        yer: '',
+        pdfTotalParti: null,
+        pdfTotalM3: null
+      },
+      basePdfRows: [],   // Immutable parsed rows from PDF
+      workingRows: [],   // Current rows after Excel merge & inline edits
+      excelStacks: [],   // Parsed stacks from second Excel
+      reconciliation: [],
+      duplicateWarnings: [],
+      activeFilter: 'all',
+      searchQuery: ''
+    };
+
+    // DOM References
+    const el = {
+      pdfDropzone: document.getElementById('pdfDropzone'),
+      pdfInput: document.getElementById('pdfInput'),
+      pdfFileName: document.getElementById('pdfFileName'),
+      pdfStatusBadge: document.getElementById('pdfStatusBadge'),
+
+      xlsxDropzone: document.getElementById('xlsxDropzone'),
+      xlsxInput: document.getElementById('xlsxInput'),
+      xlsxFileName: document.getElementById('xlsxFileName'),
+      xlsxStatusBadge: document.getElementById('xlsxStatusBadge'),
+
+      metaBanner: document.getElementById('metaBanner'),
+      metaBolge: document.getElementById('metaBolge'),
+      metaIsletme: document.getElementById('metaIsletme'),
+      metaTarih: document.getElementById('metaTarih'),
+      metaYer: document.getElementById('metaYer'),
+      metaPdfTotalBadge: document.getElementById('metaPdfTotalBadge'),
+
+      alertStrip: document.getElementById('alertStrip'),
+      alertText: document.getElementById('alertText'),
+
+      kpiTotalParti: document.getElementById('kpiTotalParti'),
+      kpiTotalSub: document.getElementById('kpiTotalSub'),
+      kpiPresetCount: document.getElementById('kpiPresetCount'),
+      kpiFilledCount: document.getElementById('kpiFilledCount'),
+      kpiUnmatchedSub: document.getElementById('kpiUnmatchedSub'),
+      kpiTotals: document.getElementById('kpiTotals'),
+
+      searchInput: document.getElementById('searchInput'),
+      filterPills: document.getElementById('filterPills'),
+      cntAll: document.getElementById('cntAll'),
+      cntPreset: document.getElementById('cntPreset'),
+      cntMatched: document.getElementById('cntMatched'),
+      cntEmpty: document.getElementById('cntEmpty'),
+
+      chkIncludeMeta: document.getElementById('chkIncludeMeta'),
+      btnExportExcel: document.getElementById('btnExportExcel'),
+      btnReport: document.getElementById('btnReport'),
+      btnReset: document.getElementById('btnReset'),
+      btnTheme: document.getElementById('btnTheme'),
+      tableBody: document.getElementById('tableBody'),
+
+      reportModal: document.getElementById('reportModal'),
+      reportModalBody: document.getElementById('reportModalBody'),
+      btnCloseModal: document.getElementById('btnCloseModal'),
+      toastWrap: document.getElementById('toastWrap')
+    };
+
+    // Toast Helper
+    function showToast(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = 'toast';
+      const dotColor = type === 'success' ? '#10b981' : type === 'warn' ? '#f59e0b' : '#38bdf8';
+      div.innerHTML = `<span style="width:9px;height:9px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span><span>${escapeHtml(msg)}</span>`;
+      el.toastWrap.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(8px)';
+        div.style.transition = 'all 0.2s ease';
+        setTimeout(() => div.remove(), 220);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Text Repair for OGM Font/CMap Artifacts (preserves "BR SD" untouched)
+    function repairOgmText(str) {
+      if (!str) return '';
+      let s = String(str).replace(/\s+/g, ' ').trim();
+      // Fix missing Turkish 'İ' before 'n.' (e.g. "2.Sn.Nb. n." -> "2.Sn.Nb.İn.")
+      s = s.replace(/(\b[123]\.Sn\.[A-Za-zÇĞİÖŞÜçğıöşü]{2}\.)\s*n\./g, '$1İn.');
+      // Fix uppercase 'KI.' -> 'Kl.' (Kalın)
+      s = s.replace(/(\b[123]\.Sn\.[A-Za-zÇĞİÖŞÜçğıöşü]{2}\.)\s*KI\./g, '$1Kl.');
+      // Fix common missing Turkish characters in OGM species names if font dropped them
+      s = s.replace(/\bSarıçam\b/gi, 'Sarıçam')
+           .replace(/\bGöknar\b/gi, 'Göknar')
+           .replace(/\bKayın\b/gi, 'Kayın')
+           .replace(/\bKaraçam\b/gi, 'Karaçam')
+           .replace(/\bKızılçam\b/gi, 'Kızılçam')
+           .replace(/\bKestane\b/gi, 'Kestane')
+           .replace(/\bMe e\b/g, 'Meşe')
+           .replace(/\bSapsız Me e\b/g, 'Sapsız Meşe');
+      return s;
+    }
+
+    // Normalization key for matching Cinsi, Nevi, Boy ve Sınıf (handles "Kl.Sapsız" vs "Kl. Sapsız")
+    function normalizeClassKey(str) {
+      return repairOgmText(str)
+        .replace(/\.\s*/g, '.') // unify space after dot ("3.Sn.Nb.Kl. Sapsız" === "3.Sn.Nb.Kl.Sapsız")
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLocaleLowerCase('tr-TR');
+    }
+
+    function normalizeDepotKey(str) {
+      return String(str || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLocaleLowerCase('tr-TR');
+    }
+
+    // Parse İstif No: strips "/" and year before it (e.g. "2026/10" -> 10)
+    function parseCleanIstifNo(raw) {
+      if (raw === null || raw === undefined) return { isGlb: false, value: '', numeric: null };
+      let s = String(raw).trim();
+      if (!s) return { isGlb: false, value: '', numeric: null };
+      if (/^glb$/i.test(s)) return { isGlb: true, value: '', numeric: null };
+      if (s.includes('/')) {
+        s = s.split('/').pop().trim();
+      }
+      // Extract digits if clean integer
+      if (/^\d+$/.test(s)) {
+        const num = parseInt(s, 10);
+        return { isGlb: false, value: String(num), numeric: num };
+      }
+      return { isGlb: false, value: s, numeric: null };
+    }
+
+        // Extract plain text/number safely from ExcelJS cell (handles richText, formulas, hyperlinks)
+    function getCellPlainText(cell) {
+      if (!cell || cell.value === null || cell.value === undefined) return '';
+      const v = cell.value;
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+        return String(v);
+      }
+      if (v instanceof Date) {
+        return `${v.getFullYear()}/${v.getMonth() + 1}`;
+      }
+      if (typeof v === 'object') {
+        if (Array.isArray(v.richText)) {
+          return v.richText.map(rt => rt.text || '').join('');
+        }
+        if (v.result !== undefined && v.result !== null) {
+          return String(v.result);
+        }
+        if (v.text !== undefined && v.text !== null) {
+          return String(v.text);
+        }
+      }
+      return String(v);
+    }
+
+    // Parse Turkish number (e.g. "20,000" -> 20, "1.260,000" -> 1260)
+    function parseTrNumber(raw) {
+      if (typeof raw === 'number') return isFinite(raw) ? raw : 0;
+      if (!raw) return 0;
+      const cleaned = String(raw)
+        .trim()
+        .replace(/\./g, '')
+        .replace(',', '.');
+      const val = parseFloat(cleaned);
+      return isFinite(val) ? val : 0;
+    }
+
+    function formatInt(n) {
+      const val = Math.round(Number(n) || 0);
+      return val.toLocaleString('tr-TR');
+    }
+
+    function formatM3(n) {
+      const val = Number(n) || 0;
+      return val.toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    }
+
+    // =========================================================================
+    // 1. COORDINATE-BASED OGM e-SATIŞ PDF PARSER
+    // =========================================================================
+    async function parseOgmPdf(arrayBuffer) {
+      const loadingTask = pdfjsLib.getDocument({
+        data: arrayBuffer,
+        useSystemFonts: true
+      });
+      const pdf = await loadingTask.promise;
+
+      const meta = {
+        bolge: '',
+        isletme: '',
+        tarih: '',
+        saat: '',
+        yer: '',
+        pdfTotalParti: null,
+        pdfTotalM3: null
+      };
+
+      const extractedRows = [];
+      let reachedTotal = false;
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        if (reachedTotal) break;
+
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.0 });
+        const scaleX = (viewport.width || 595) / 595.0;
+        const textContent = await page.getTextContent();
+
+        // Map all non-empty items with exact X, Y coordinates
+        const items = [];
+        for (const item of textContent.items) {
+          const str = (item.str || '').trim();
+          if (!str) continue;
+          const x = item.transform[4];
+          const y = item.transform[5];
+          const w = item.width || 0;
+          items.push({ str, x, y, w });
+        }
+
+        // Group items into horizontal lines within Y tolerance (±4.2 pt)
+        items.sort((a, b) => b.y - a.y || a.x - b.x);
+        const lines = [];
+        for (const it of items) {
+          let line = lines.find(l => Math.abs(l.y - it.y) <= 4.2);
+          if (!line) {
+            line = { y: it.y, items: [] };
+            lines.push(line);
+          }
+          line.items.push(it);
+        }
+        lines.sort((a, b) => b.y - a.y);
+        lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+
+        // Find table header Y on this page (contains "Parti No" or "İstifNo" / "Satış Yeri")
+        let headerY = null;
+        // Exact OGM e-Satış A4 vertical table border X-coordinates:
+        // [30, 51, 115, 226, 278, 321, 364, 392, 431, 483, 535, 585]
+        let colBounds = {
+          siraMax: 51 * scaleX,
+          satisMax: 115 * scaleX,
+          cinsMax: 226 * scaleX,
+          istifMax: 278 * scaleX,
+          partiMax: 321 * scaleX,
+          boyMax: 364 * scaleX,
+          adetMax: 392 * scaleX,
+          m3Max: 431 * scaleX
+        };
+
+        for (const line of lines) {
+          const lineText = line.items.map(i => i.str).join(' ');
+          if (/Parti\s*No/i.test(lineText) || /İstif\s*No/i.test(lineText) || /Satış\s*Yeri/i.test(lineText)) {
+            headerY = line.y;
+            break;
+          }
+        }
+
+        // Extract exact drawn vertical table grid lines from PDF vector operators if available
+        try {
+          if (headerY !== null && page.getOperatorList && pdfjsLib.OPS) {
+            const opList = await page.getOperatorList();
+            const vertXs = new Set();
+            let curX = 0, curY = 0;
+            for (let k = 0; k < opList.fnArray.length; k++) {
+              const fn = opList.fnArray[k];
+              const args = opList.argsArray[k];
+              if (fn === pdfjsLib.OPS.moveTo && args && args.length >= 2) {
+                curX = args[0];
+                curY = args[1];
+              } else if (fn === pdfjsLib.OPS.lineTo && args && args.length >= 2) {
+                const nx = args[0], ny = args[1];
+                if (Math.abs(curX - nx) < 0.6 && Math.abs(curY - ny) > 12 && Math.max(curY, ny) <= headerY + 25) {
+                  vertXs.add(Math.round(curX * 10) / 10);
+                }
+                curX = nx;
+                curY = ny;
+              } else if (fn === pdfjsLib.OPS.constructPath && args && args.length >= 2) {
+                const ops = args[0];
+                const coords = args[1];
+                let ci = 0;
+                for (let oi = 0; oi < ops.length; oi++) {
+                  const subOp = ops[oi];
+                  if (subOp === pdfjsLib.OPS.moveTo) {
+                    curX = coords[ci++];
+                    curY = coords[ci++];
+                  } else if (subOp === pdfjsLib.OPS.lineTo) {
+                    const nx = coords[ci++];
+                    const ny = coords[ci++];
+                    if (Math.abs(curX - nx) < 0.6 && Math.abs(curY - ny) > 12 && Math.max(curY, ny) <= headerY + 25) {
+                      vertXs.add(Math.round(curX * 10) / 10);
+                    }
+                    curX = nx;
+                    curY = ny;
+                  } else if (subOp === pdfjsLib.OPS.curveTo) {
+                    ci += 6;
+                  } else if (subOp === pdfjsLib.OPS.rectangle) {
+                    ci += 4;
+                  }
+                }
+              }
+            }
+            const sortedGridXs = Array.from(vertXs).sort((a, b) => a - b);
+            // Standard OGM table has 12 vertical border lines (11 columns)
+            if (sortedGridXs.length >= 9) {
+              colBounds.siraMax = sortedGridXs[1];
+              colBounds.satisMax = sortedGridXs[2];
+              colBounds.cinsMax = sortedGridXs[3];
+              colBounds.istifMax = sortedGridXs[4];
+              colBounds.partiMax = sortedGridXs[5];
+              colBounds.boyMax = sortedGridXs[6];
+              colBounds.adetMax = sortedGridXs[7];
+              colBounds.m3Max = sortedGridXs[8];
+            }
+          }
+        } catch (_) {
+          // Keep calibrated OGM A4 grid bounds
+        }
+
+        // Extract top metadata on Page 1 (above headerY)
+        if (pageNum === 1 && headerY !== null) {
+          for (const line of lines) {
+            if (line.y <= headerY + 2) continue;
+            const full = line.items.map(i => i.str).join(' ');
+            if (/BÖLGE MÜDÜRLÜĞÜ/i.test(full)) {
+              const valParts = line.items.filter(i => i.x >= 165 && i.x < 430).map(i => i.str);
+              if (valParts.length) meta.bolge = repairOgmText(valParts.join(' '));
+            }
+            if (/İŞLETME MÜDÜRLÜĞÜ/i.test(full)) {
+              const valParts = line.items.filter(i => i.x >= 165 && i.x < 430).map(i => i.str);
+              if (valParts.length) meta.isletme = repairOgmText(valParts.join(' '));
+            }
+            const tItem = line.items.find(i => /^\d{2}\/\d{2}\/\d{4}$/.test(i.str));
+            if (tItem) meta.tarih = tItem.str;
+
+            const sItem = line.items.find(i => /^\d{2}:\d{2}$/.test(i.str));
+            if (sItem) meta.saat = sItem.str;
+
+            if (/Yeri/i.test(full)) {
+              const yItem = line.items.find(i => i.x >= 480);
+              if (yItem) meta.yer = repairOgmText(yItem.str);
+            }
+          }
+        }
+
+        // Skip sub-header line ("No", "Adet", "M3/Ster", "TL") just below headerY
+        const dataStartLimitY = headerY !== null ? headerY - 16 : 820;
+
+        for (const line of lines) {
+          if (line.y > dataStartLimitY) continue;
+
+          const joinedLine = line.items.map(i => i.str).join(' ');
+
+          // Stop completely at TOPLAM: row (ignores Page 3 terms & bank IBANs)
+          if (/^TOPLAM\s*:?/i.test(joinedLine)) {
+            const totalNums = line.items.filter(i => i.x >= colBounds.istifMax);
+            const partiItem = totalNums.find(i => i.x < colBounds.partiMax);
+            const m3Item = totalNums.find(i => i.x >= colBounds.adetMax && i.x < colBounds.m3Max);
+            if (partiItem) meta.pdfTotalParti = parseInt(partiItem.str.replace(/\D/g, ''), 10);
+            if (m3Item) meta.pdfTotalM3 = parseTrNumber(m3Item.str);
+            reachedTotal = true;
+            break;
+          }
+
+          // Bucket tokens into columns by X coordinate
+          const cols = {
+            sira: [],
+            satis: [],
+            cins: [],
+            istif: [],
+            parti: [],
+            boy: [],
+            adet: [],
+            m3: []
+          };
+
+          for (const it of line.items) {
+            if (it.x < colBounds.siraMax) cols.sira.push(it.str);
+            else if (it.x < colBounds.satisMax) cols.satis.push(it.str);
+            else if (it.x < colBounds.cinsMax) cols.cins.push(it.str);
+            else if (it.x < colBounds.istifMax) cols.istif.push(it.str);
+            else if (it.x < colBounds.partiMax) cols.parti.push(it.str);
+            else if (it.x < colBounds.boyMax) cols.boy.push(it.str);
+            else if (it.x < colBounds.adetMax) cols.adet.push(it.str);
+            else if (it.x < colBounds.m3Max) cols.m3.push(it.str);
+          }
+
+          const siraRaw = cols.sira.join('').trim();
+          const satisRaw = repairOgmText(cols.satis.join(' '));
+          const cinsRaw = repairOgmText(cols.cins.join(' '));
+          const istifRaw = cols.istif.join(' ').trim();
+          const partiRaw = cols.parti.join('').trim();
+          const adetRaw = cols.adet.join('').trim();
+          const m3Raw = cols.m3.join('').trim();
+
+          // Check if this is a multi-line text continuation of the previous row
+          if (!siraRaw && !partiRaw && !istifRaw && (satisRaw || cinsRaw) && extractedRows.length > 0) {
+            const prev = extractedRows[extractedRows.length - 1];
+            if (satisRaw) prev.satisYeri = `${prev.satisYeri} ${satisRaw}`.trim();
+            if (cinsRaw) prev.cinsi = `${prev.cinsi} ${cinsRaw}`.trim();
+            continue;
+          }
+
+          // Valid data row must have a Parti No or Sıra No + Cinsi
+          if (!partiRaw && !siraRaw) continue;
+          if (!cinsRaw && !satisRaw) continue;
+
+          // Sequential Sıra No correction (fixes line-border digit bleed like "17" -> 7, "160" -> 60)
+          const expectedSira = extractedRows.length + 1;
+          let parsedSira = parseInt(siraRaw.replace(/\D/g, ''), 10);
+          if (!parsedSira || parsedSira !== expectedSira) {
+            parsedSira = expectedSira;
+          }
+
+          // İstif No rule: GLB -> empty; any number -> preserved & marked preset
+          const istifParsed = parseCleanIstifNo(istifRaw);
+          const hasPresetIstif = !istifParsed.isGlb && istifParsed.value !== '';
+
+          extractedRows.push({
+            siraNo: parsedSira,
+            satisYeri: satisRaw,
+            cinsi: cinsRaw,
+            istifNo: hasPresetIstif ? istifParsed.value : '',
+            istifNumeric: hasPresetIstif ? istifParsed.numeric : null,
+            partiNo: /^\d+$/.test(partiRaw) ? parseInt(partiRaw, 10) : partiRaw,
+            adet: hasPresetIstif ? (parseInt(adetRaw.replace(/\D/g, ''), 10) || 0) : null,
+            m3: hasPresetIstif ? parseTrNumber(m3Raw) : null,
+            isPresetInPdf: hasPresetIstif,
+            status: hasPresetIstif ? 'preset' : 'empty' // 'preset' | 'matched' | 'empty'
+          });
+        }
+      }
+
+      return { meta, rows: extractedRows };
+    }
+
+    // =========================================================================
+    // 2. SECOND EXCEL (ORBİS İCMAL / İSTİF LİSTESİ) PARSER
+    // =========================================================================
+    async function parseStackExcel(arrayBuffer) {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(arrayBuffer);
+
+      // Find best worksheet (prefer sheet named 'in' or first sheet with matching headers)
+      let targetSheet = workbook.getWorksheet('in') || workbook.worksheets[0];
+      let headerRowIdx = -1;
+      let colMap = null;
+
+      const detectHeadersOnSheet = (ws) => {
+        const maxScan = Math.min(ws.rowCount, 20);
+        for (let r = 1; r <= maxScan; r++) {
+          const row = ws.getRow(r);
+          const map = { depot: -1, istif: -1, cinsi: -1, adet: -1, m3: -1 };
+          row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+            const val = getCellPlainText(cell)
+              .trim()
+              .toLocaleLowerCase('tr-TR');
+            if (!val) return;
+            if (/rampa|sondepo|son depo|satış yeri|depo/.test(val)) map.depot = colNumber;
+            else if (/istif/.test(val)) map.istif = colNumber;
+            else if (/cins|nevi|ürün/.test(val)) map.cinsi = colNumber;
+            else if (/adet/.test(val)) map.adet = colNumber;
+            else if (/miktar|m3|m³|hacim/.test(val)) map.m3 = colNumber;
+          });
+          if (map.istif !== -1 && map.cinsi !== -1 && (map.adet !== -1 || map.m3 !== -1)) {
+            return { rowIdx: r, map };
+          }
+        }
+        return null;
+      };
+
+      const firstCheck = detectHeadersOnSheet(targetSheet);
+      if (firstCheck) {
+        headerRowIdx = firstCheck.rowIdx;
+        colMap = firstCheck.map;
+      } else {
+        for (const ws of workbook.worksheets) {
+          const found = detectHeadersOnSheet(ws);
+          if (found) {
+            targetSheet = ws;
+            headerRowIdx = found.rowIdx;
+            colMap = found.map;
+            break;
+          }
+        }
+      }
+
+      if (!colMap) {
+        throw new Error("Excel dosyasında 'İstif No', 'Ürün Cins ve Nevi', 'Adet' ve 'Miktar/M³' başlıkları bulunamadı.");
+      }
+
+      const stacks = [];
+      const seenKeys = new Set();
+      const duplicateWarnings = [];
+
+      for (let r = headerRowIdx + 1; r <= targetSheet.rowCount; r++) {
+        const row = targetSheet.getRow(r);
+        const istifStr = getCellPlainText(row.getCell(colMap.istif)).trim();
+        const rawCinsiStr = getCellPlainText(row.getCell(colMap.cinsi)).trim();
+        if (!istifStr || !rawCinsiStr) continue;
+        if (/^toplam/i.test(istifStr)) continue;
+
+        const cinsiClean = repairOgmText(rawCinsiStr);
+        if (!cinsiClean || /^toplam/i.test(cinsiClean)) continue;
+
+        const depotClean = colMap.depot !== -1
+          ? repairOgmText(getCellPlainText(row.getCell(colMap.depot)))
+          : '';
+
+        // Strip "/" and year prefix ("2026/10" -> 10)
+        const parsedIstif = parseCleanIstifNo(istifStr);
+        if (parsedIstif.numeric === null) continue;
+
+        const adetRawCell = colMap.adet !== -1 ? row.getCell(colMap.adet) : null;
+        const adetVal = adetRawCell
+          ? (typeof adetRawCell.value === 'number' ? Math.round(adetRawCell.value) : Math.round(parseTrNumber(getCellPlainText(adetRawCell))))
+          : 0;
+
+        const m3RawCell = colMap.m3 !== -1 ? row.getCell(colMap.m3) : null;
+        const m3Val = m3RawCell
+          ? (typeof m3RawCell.value === 'number' ? m3RawCell.value : parseTrNumber(getCellPlainText(m3RawCell)))
+          : 0;
+
+        const dupCheckKey = `${normalizeDepotKey(depotClean)}|${normalizeClassKey(cinsiClean)}|${parsedIstif.numeric}`;
+        if (seenKeys.has(dupCheckKey)) {
+          duplicateWarnings.push(`Yıl temizlendikten sonra mükerrer istif tespit edildi: ${depotClean} - ${cinsiClean} - İstif No ${parsedIstif.numeric}`);
+        }
+        seenKeys.add(dupCheckKey);
+
+        stacks.push({
+          rawIstif: istifStr,
+          istifNumeric: parsedIstif.numeric,
+          istifNo: String(parsedIstif.numeric),
+          depot: depotClean,
+          depotKey: normalizeDepotKey(depotClean),
+          cinsi: cinsiClean,
+          classKey: normalizeClassKey(cinsiClean),
+          adet: adetVal,
+          m3: m3Val,
+          used: false
+        });
+      }
+
+      // Sort strictly ascending by cleaned numeric İstif No (1, 2, ..., 10, ...)
+      stacks.sort((a, b) => a.istifNumeric - b.istifNumeric);
+
+      return { stacks, duplicateWarnings };
+    }
+
+    // =========================================================================
+    // 3. RECONCILE & ASSIGN STACKS TO PDF AUCTION LOTS
+    // =========================================================================
+    function recomputeWorkspace() {
+      if (!state.basePdfRows.length) {
+        state.workingRows = [];
+        state.reconciliation = [];
+        renderAll();
+        return;
+      }
+
+      // Deep clone PDF rows
+      const rows = state.basePdfRows.map(r => ({ ...r }));
+
+      // Clone & reset stacks
+      const stacks = state.excelStacks.map(s => ({ ...s, used: false }));
+
+      if (stacks.length > 0) {
+        // Step A: Update rows where İstif No was ALREADY numeric in the PDF
+        for (const row of rows) {
+          if (row.isPresetInPdf && row.istifNumeric !== null) {
+            const rowDepotKey = normalizeDepotKey(row.satisYeri);
+            const rowClassKey = normalizeClassKey(row.cinsi);
+
+            let matchIdx = stacks.findIndex(
+              s => !s.used && s.istifNumeric === row.istifNumeric &&
+                   (!s.depotKey || !rowDepotKey || s.depotKey === rowDepotKey)
+            );
+            if (matchIdx === -1) {
+              matchIdx = stacks.findIndex(s => !s.used && s.istifNumeric === row.istifNumeric);
+            }
+            if (matchIdx !== -1) {
+              stacks[matchIdx].used = true;
+              row.adet = stacks[matchIdx].adet;
+              row.m3 = stacks[matchIdx].m3;
+            }
+            row.status = 'preset';
+          }
+        }
+
+        // Step B: Assign smallest available İstif No to empty (formerly GLB) PDF rows
+        for (const row of rows) {
+          if (row.isPresetInPdf) continue;
+
+          const rowDepotKey = normalizeDepotKey(row.satisYeri);
+          const rowClassKey = normalizeClassKey(row.cinsi);
+
+          // Exact match on Depot + Class
+          let matchIdx = stacks.findIndex(
+            s => !s.used && s.classKey === rowClassKey &&
+                 (!s.depotKey || !rowDepotKey || s.depotKey === rowDepotKey)
+          );
+
+          // Fallback match on Class alone if depot text differs
+          if (matchIdx === -1) {
+            matchIdx = stacks.findIndex(s => !s.used && s.classKey === rowClassKey);
+          }
+
+          if (matchIdx !== -1) {
+            const st = stacks[matchIdx];
+            st.used = true;
+            row.istifNo = st.istifNo;
+            row.istifNumeric = st.istifNumeric;
+            row.adet = st.adet;
+            row.m3 = st.m3;
+            row.status = 'matched';
+          } else {
+            row.istifNo = '';
+            row.istifNumeric = null;
+            row.adet = null;
+            row.m3 = null;
+            row.status = 'empty';
+          }
+        }
+      }
+
+      state.workingRows = rows;
+      buildReconciliationSummary(rows, stacks);
+      renderAll();
+    }
+
+    function buildReconciliationSummary(rows, stacks) {
+      const summaryMap = new Map();
+
+      const ensureEntry = (depot, cinsi) => {
+        const key = `${normalizeDepotKey(depot)}||${normalizeClassKey(cinsi)}`;
+        if (!summaryMap.has(key)) {
+          summaryMap.set(key, {
+            depot: depot || '—',
+            cinsi: cinsi || '—',
+            pdfCount: 0,
+            presetCount: 0,
+            matchedCount: 0,
+            emptyCount: 0,
+            excelTotalCount: 0,
+            excelUnusedCount: 0
+          });
+        }
+        return summaryMap.get(key);
+      };
+
+      for (const r of rows) {
+        const item = ensureEntry(r.satisYeri, r.cinsi);
+        item.pdfCount++;
+        if (r.isPresetInPdf) item.presetCount++;
+        else if (r.status === 'matched') item.matchedCount++;
+        else item.emptyCount++;
+      }
+
+      for (const s of stacks) {
+        const item = ensureEntry(s.depot, s.cinsi);
+        item.excelTotalCount++;
+        if (!s.used) item.excelUnusedCount++;
+      }
+
+      state.reconciliation = Array.from(summaryMap.values());
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING & INLINE EDITING
+    // =========================================================================
+    function renderAll() {
+      const rows = state.workingRows;
+      const hasRows = rows.length > 0;
+
+      el.btnExportExcel.disabled = !hasRows;
+      el.btnReport.disabled = !hasRows;
+
+      // Metadata banner
+      if (hasRows && (state.meta.bolge || state.meta.isletme || state.meta.tarih)) {
+        el.metaBanner.classList.add('visible');
+        el.metaBolge.textContent = state.meta.bolge || '—';
+        el.metaIsletme.textContent = state.meta.isletme || '—';
+        el.metaTarih.textContent = [state.meta.tarih, state.meta.saat].filter(Boolean).join(' · ') || '—';
+        el.metaYer.textContent = state.meta.yer || '—';
+
+        if (state.meta.pdfTotalParti !== null) {
+          const ok = state.meta.pdfTotalParti === rows.length;
+          el.metaPdfTotalBadge.textContent = ok
+            ? `PDF Doğrulandı: ${rows.length} Parti`
+            : `PDF: ${rows.length} / ${state.meta.pdfTotalParti} Parti`;
+        } else {
+          el.metaPdfTotalBadge.textContent = `${rows.length} Parti Ayrıştırıldı`;
+        }
+      } else {
+        el.metaBanner.classList.remove('visible');
+      }
+
+      // Counts & KPIs
+      const presetRows = rows.filter(r => r.isPresetInPdf);
+      const matchedRows = rows.filter(r => !r.isPresetInPdf && r.status === 'matched');
+      const emptyRows = rows.filter(r => !r.isPresetInPdf && r.status === 'empty');
+
+      const totalAdet = rows.reduce((acc, r) => acc + (Number(r.adet) || 0), 0);
+      const totalM3 = rows.reduce((acc, r) => acc + (Number(r.m3) || 0), 0);
+
+      el.kpiTotalParti.textContent = formatInt(rows.length);
+      el.kpiTotalSub.textContent = hasRows
+        ? `${presetRows.length} belli · ${rows.length - presetRows.length} global (GLB)`
+        : "PDF yüklendiğinde güncellenir";
+
+      el.kpiPresetCount.textContent = formatInt(presetRows.length);
+      el.kpiFilledCount.textContent = formatInt(matchedRows.length);
+      el.kpiUnmatchedSub.textContent = `${emptyRows.length} boş / bekleyen parti`;
+      el.kpiTotals.textContent = `${formatInt(totalAdet)} / ${formatM3(totalM3)}`;
+
+      el.cntAll.textContent = rows.length;
+      el.cntPreset.textContent = presetRows.length;
+      el.cntMatched.textContent = matchedRows.length;
+      el.cntEmpty.textContent = emptyRows.length;
+
+      // Warning banner if Excel loaded but some PDF lots couldn't be matched or duplicates exist
+      const warnings = [...state.duplicateWarnings];
+      if (state.excelStacks.length > 0 && emptyRows.length > 0) {
+        warnings.push(`İkinci Excel'de yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
+      }
+      if (warnings.length > 0 && hasRows) {
+        el.alertText.textContent = warnings[0];
+        el.alertStrip.classList.add('visible');
+      } else {
+        el.alertStrip.classList.remove('visible');
+      }
+
+      // Filter & Search
+      const q = state.searchQuery.trim().toLocaleLowerCase('tr-TR');
+      const filtered = rows.filter(r => {
+        if (state.activeFilter === 'preset' && !r.isPresetInPdf) return false;
+        if (state.activeFilter === 'matched' && !( !r.isPresetInPdf && r.status === 'matched' )) return false;
+        if (state.activeFilter === 'empty' && !( !r.isPresetInPdf && r.status === 'empty' )) return false;
+
+        if (q) {
+          const hay = `${r.siraNo} ${r.satisYeri} ${r.cinsi} ${r.istifNo} ${r.partiNo}`.toLocaleLowerCase('tr-TR');
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!hasRows) {
+        el.tableBody.innerHTML = `
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                <div class="empty-state-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                  </svg>
+                </div>
+                <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'ini yükleyin</div>
+                <div style="font-size:0.82rem;margin-top:4px;">1 parti veya 100+ partilik çok sayfalı ilanlar otomatik ayrıştırılır. Ardından isterseniz ORBİS istif Excel'ini yükleyerek boş partileri otomatik doldurabilirsiniz.</div>
+              </div>
+            </td>
+          </tr>`;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        el.tableBody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align:center;padding:36px;color:var(--text-secondary);">
+              Arama veya filtre kriterine uyan parti bulunamadı.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      const htmlRows = filtered.map(r => {
+        const idx = r.siraNo - 1;
+        const rowClass = r.isPresetInPdf ? 'preset-istif-row' : '';
+        const statusHtml = r.isPresetInPdf
+          ? `<span class="row-tag preset" title="Daha önceden ihaleye çıkmış istif">İlanda Belli</span>`
+          : r.status === 'matched'
+            ? `<span class="row-tag matched" title="İkinci Excel dosyasından otomatik eşleştirildi">Excel'den Doldu</span>`
+            : `<span class="row-tag empty">Boş (GLB)</span>`;
+
+        const adetDisplay = (r.adet === null || r.adet === undefined) ? '' : formatInt(r.adet);
+        const m3Display = (r.m3 === null || r.m3 === undefined) ? '' : formatM3(r.m3);
+
+        return `
+          <tr class="${rowClass}">
+            <td class="center-col mono" style="font-weight:600;">${r.siraNo}</td>
+            <td>
+              <input class="cell-input" data-idx="${idx}" data-field="satisYeri" value="${escapeHtml(r.satisYeri)}" />
+            </td>
+            <td>
+              <input class="cell-input" data-idx="${idx}" data-field="cinsi" value="${escapeHtml(r.cinsi)}" />
+            </td>
+            <td class="center-col">
+              <input class="cell-input mono center-col" style="font-weight:700;" data-idx="${idx}" data-field="istifNo" value="${escapeHtml(r.istifNo)}" placeholder="—" />
+            </td>
+            <td class="center-col mono" style="font-weight:600;">${escapeHtml(r.partiNo)}</td>
+            <td class="num-col">
+              <input class="cell-input mono num-col" data-idx="${idx}" data-field="adet" value="${adetDisplay}" placeholder="—" />
+            </td>
+            <td class="num-col">
+              <input class="cell-input mono num-col" data-idx="${idx}" data-field="m3" value="${m3Display}" placeholder="—" />
+            </td>
+            <td class="center-col">${statusHtml}</td>
+          </tr>`;
+      }).join('');
+
+      el.tableBody.innerHTML = htmlRows;
+    }
+
+    // Inline cell edit handler
+    el.tableBody.addEventListener('change', (e) => {
+      const input = e.target.closest('.cell-input');
+      if (!input) return;
+      const idx = parseInt(input.dataset.idx, 10);
+      const field = input.dataset.field;
+      const row = state.workingRows[idx];
+      if (!row) return;
+
+      if (field === 'satisYeri') {
+        row.satisYeri = input.value.trim();
+      } else if (field === 'cinsi') {
+        row.cinsi = input.value.trim();
+      } else if (field === 'istifNo') {
+        const parsed = parseCleanIstifNo(input.value);
+        row.istifNo = parsed.value;
+        row.istifNumeric = parsed.numeric;
+        if (!row.isPresetInPdf) {
+          row.status = parsed.value ? 'matched' : 'empty';
+        }
+      } else if (field === 'adet') {
+        const raw = input.value.trim();
+        row.adet = raw === '' ? null : Math.round(parseTrNumber(raw));
+      } else if (field === 'm3') {
+        const raw = input.value.trim();
+        row.m3 = raw === '' ? null : parseTrNumber(raw);
+      }
+
+      renderAll();
+    });
+
+    // =========================================================================
+    // 5. STYLED EXCEL (.XLSX) EXPORT VIA EXCELJS
+    // =========================================================================
+    async function exportStyledExcel() {
+      if (!state.workingRows.length) return;
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Özkan KANBUR - OGM e-Satış Dönüştürücü';
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet('Satis_Listesi', {
+        views: [{ state: 'frozen', ySplit: el.chkIncludeMeta.checked ? 5 : 1 }]
+      });
+
+      // Exact 7 columns requested by user
+      const colWidths = [10, 22, 34, 14, 14, 14, 16];
+      colWidths.forEach((w, i) => {
+        ws.getColumn(i + 1).width = w;
+      });
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+
+      let headerRowNum = 1;
+
+      if (el.chkIncludeMeta.checked) {
+        ws.mergeCells('A1:G1');
+        const r1 = ws.getCell('A1');
+        r1.value = `${state.meta.bolge || 'ORMAN BÖLGE MÜDÜRLÜĞÜ'} — ${state.meta.isletme || 'ORMAN İŞLETME MÜDÜRLÜĞÜ'}`;
+        r1.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+        r1.alignment = { vertical: 'middle', horizontal: 'left' };
+        ws.getRow(1).height = 24;
+
+        ws.mergeCells('A2:G2');
+        const r2 = ws.getCell('A2');
+        const tarihStr = [state.meta.tarih, state.meta.saat, state.meta.yer].filter(Boolean).join(' | ');
+        r2.value = `AÇIK ARTIRMALI SATIŞ ÖNCESİ BİLGİ CETVELİ${tarihStr ? '  (' + tarihStr + ')' : ''}`;
+        r2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF334155' } };
+        r2.alignment = { vertical: 'middle', horizontal: 'left' };
+        ws.getRow(2).height = 20;
+
+        ws.mergeCells('A3:G3');
+        const r3 = ws.getCell('A3');
+        r3.value = 'Not: Sarı dolgulu satırlar, daha önceden ihaleye çıkmış istifleri gösterir.';
+        r3.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF92400E' } };
+        ws.getRow(3).height = 18;
+
+        headerRowNum = 5;
+      }
+
+      const headers = [
+        'Sıra No',
+        'Satış Yeri',
+        'Cinsi, Nevi, Boy ve Sınıf',
+        'İstif No',
+        'Parti No',
+        'Adet',
+        'M³'
+      ];
+
+      const headerRow = ws.getRow(headerRowNum);
+      headerRow.height = 26;
+      headers.forEach((title, i) => {
+        const cell = headerRow.getCell(i + 1);
+        cell.value = title;
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF0F172A' }
+        };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: (i === 1 || i === 2) ? 'left' : 'center',
+          wrapText: true
+        };
+        cell.border = thinBorder;
+      });
+
+      ws.autoFilter = {
+        from: { row: headerRowNum, column: 1 },
+        to: { row: headerRowNum + state.workingRows.length, column: 7 }
+      };
+
+      // Data Rows
+      state.workingRows.forEach((r, idx) => {
+        const rowNum = headerRowNum + 1 + idx;
+        const row = ws.getRow(rowNum);
+        row.height = 21;
+
+        const istifVal = r.istifNumeric !== null
+          ? r.istifNumeric
+          : (r.istifNo ? r.istifNo : null);
+
+        const partiVal = typeof r.partiNo === 'number'
+          ? r.partiNo
+          : (/^\d+$/.test(String(r.partiNo)) ? parseInt(r.partiNo, 10) : r.partiNo);
+
+        const adetVal = (r.adet === null || r.adet === undefined) ? null : Number(r.adet);
+        const m3Val = (r.m3 === null || r.m3 === undefined) ? null : Number(r.m3);
+
+        row.values = [
+          r.siraNo,
+          r.satisYeri,
+          r.cinsi,
+          istifVal,
+          partiVal,
+          adetVal,
+          m3Val
+        ];
+
+        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          cell.font = {
+            name: 'Calibri',
+            size: 10.5,
+            bold: r.isPresetInPdf && colNumber === 4,
+            color: { argb: 'FF0F172A' }
+          };
+          cell.border = thinBorder;
+
+          // ONLY rows whose İstif No was already a number in PDF get colored!
+          if (r.isPresetInPdf) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFFEF08A' } // Warm soft amber-yellow highlight
+            };
+          }
+
+          if (colNumber === 1 || colNumber === 4 || colNumber === 5) {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            if (typeof cell.value === 'number') cell.numFmt = '0';
+          } else if (colNumber === 6) {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '#,##0';
+          } else if (colNumber === 7) {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '#,##0.000';
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'left' };
+          }
+        });
+      });
+
+      // Clean engineering signature row below the table
+      const sigRowNum = headerRowNum + state.workingRows.length + 2;
+      ws.mergeCells(`A${sigRowNum}:G${sigRowNum}`);
+      const sigCell = ws.getCell(`A${sigRowNum}`);
+      sigCell.value = 'Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü';
+      sigCell.font = { name: 'Calibri', size: 9.5, italic: true, bold: true, color: { argb: 'FF475569' } };
+      sigCell.alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getRow(sigRowNum).height = 20;
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const baseName = state.pdfFileName
+        ? state.pdfFileName.replace(/\.pdf$/i, '')
+        : 'OGM_eSatis_Listesi';
+      a.href = url;
+      a.download = `${baseName}_Duzenlenmis.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      showToast('Excel dosyası başarıyla indirildi!', 'success');
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS (DRAG & DROP, FILTERS, MODAL, THEME)
+    // =========================================================================
+    function wireDropzone(zoneEl, inputEl, onFile) {
+      zoneEl.addEventListener('click', () => inputEl.click());
+      zoneEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          inputEl.click();
+        }
+      });
+      zoneEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zoneEl.classList.add('dragover');
+      });
+      zoneEl.addEventListener('dragleave', () => zoneEl.classList.remove('dragover'));
+      zoneEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zoneEl.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          onFile(e.dataTransfer.files[0]);
+        }
+      });
+      inputEl.addEventListener('change', () => {
+        if (inputEl.files && inputEl.files[0]) {
+          onFile(inputEl.files[0]);
+        }
+      });
+    }
+
+    wireDropzone(el.pdfDropzone, el.pdfInput, async (file) => {
+      try {
+        el.pdfStatusBadge.textContent = 'Okunuyor...';
+        const buf = await file.arrayBuffer();
+        const { meta, rows } = await parseOgmPdf(buf);
+        if (!rows.length) {
+          throw new Error('PDF içerisinde OGM ihale tablosu satırı bulunamadı.');
+        }
+        state.pdfFileName = file.name;
+        state.meta = meta;
+        state.basePdfRows = rows;
+
+        el.pdfDropzone.classList.add('loaded');
+        el.pdfFileName.textContent = file.name;
+        el.pdfStatusBadge.textContent = `${rows.length} Parti Hazır`;
+        el.pdfStatusBadge.style.color = '#10b981';
+
+        recomputeWorkspace();
+        showToast(`PDF ayrıştırıldı: ${rows.length} parti yüklendi.`, 'success');
+      } catch (err) {
+        console.error(err);
+        el.pdfStatusBadge.textContent = 'Hata';
+        el.pdfStatusBadge.style.color = '#ef4444';
+        showToast(err.message || 'PDF okunurken hata oluştu.', 'warn');
+      }
+    });
+
+    wireDropzone(el.xlsxDropzone, el.xlsxInput, async (file) => {
+      try {
+        el.xlsxStatusBadge.textContent = 'İşleniyor...';
+        const buf = await file.arrayBuffer();
+        const { stacks, duplicateWarnings } = await parseStackExcel(buf);
+
+        state.xlsxFileName = file.name;
+        state.excelStacks = stacks;
+        state.duplicateWarnings = duplicateWarnings;
+
+        el.xlsxDropzone.classList.add('loaded');
+        el.xlsxFileName.textContent = file.name;
+        el.xlsxStatusBadge.textContent = `${stacks.length} İstif Sıralandı`;
+        el.xlsxStatusBadge.style.color = '#06b6d4';
+
+        recomputeWorkspace();
+        showToast(`İstif Excel'i işlendi: ${stacks.length} istif küçükten büyüğe sıralandı.`, 'success');
+      } catch (err) {
+        console.error(err);
+        el.xlsxStatusBadge.textContent = 'Hata';
+        el.xlsxStatusBadge.style.color = '#ef4444';
+        showToast(err.message || 'Excel okunurken hata oluştu.', 'warn');
+      }
+    });
+
+    el.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderAll();
+    });
+
+    el.filterPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pill-btn');
+      if (!btn) return;
+      el.filterPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.activeFilter = btn.dataset.filter;
+      renderAll();
+    });
+
+    el.btnExportExcel.addEventListener('click', exportStyledExcel);
+
+    el.btnReport.addEventListener('click', () => {
+      const rowsHtml = state.reconciliation.map(item => `
+        <tr>
+          <td>${escapeHtml(item.depot)}</td>
+          <td>${escapeHtml(item.cinsi)}</td>
+          <td class="center-col mono">${item.pdfCount}</td>
+          <td class="center-col mono">${item.presetCount}</td>
+          <td class="center-col mono" style="color:#10b981;font-weight:700;">${item.matchedCount}</td>
+          <td class="center-col mono" style="color:${item.emptyCount > 0 ? '#f59e0b' : 'inherit'};font-weight:700;">${item.emptyCount}</td>
+          <td class="center-col mono">${item.excelTotalCount}</td>
+          <td class="center-col mono">${item.excelUnusedCount}</td>
+        </tr>
+      `).join('');
+
+      el.reportModalBody.innerHTML = `
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px;">
+          Her emval cinsi için ilandaki parti adedi ile yüklenen Excel'deki istif adetlerinin karşılaştırmasıdır.
+        </p>
+        <div class="table-wrap" style="max-height:420px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Satış Yeri</th>
+                <th>Cinsi, Nevi, Boy ve Sınıf</th>
+                <th class="center-col">İlan Parti</th>
+                <th class="center-col">İlanda Belli</th>
+                <th class="center-col">Excel Eşleşen</th>
+                <th class="center-col">Boş Kalan</th>
+                <th class="center-col">Excel Toplam</th>
+                <th class="center-col">Artan İstif</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      el.reportModal.classList.add('open');
+    });
+
+    el.btnCloseModal.addEventListener('click', () => el.reportModal.classList.remove('open'));
+    el.reportModal.addEventListener('click', (e) => {
+      if (e.target === el.reportModal) el.reportModal.classList.remove('open');
+    });
+
+    el.btnReset.addEventListener('click', () => {
+      state.pdfFileName = '';
+      state.xlsxFileName = '';
+      state.meta = { bolge: '', isletme: '', tarih: '', saat: '', yer: '', pdfTotalParti: null, pdfTotalM3: null };
+      state.basePdfRows = [];
+      state.workingRows = [];
+      state.excelStacks = [];
+      state.reconciliation = [];
+      state.duplicateWarnings = [];
+      state.searchQuery = '';
+      state.activeFilter = 'all';
+
+      el.pdfInput.value = '';
+      el.xlsxInput.value = '';
+      el.searchInput.value = '';
+      el.pdfDropzone.classList.remove('loaded');
+      el.xlsxDropzone.classList.remove('loaded');
+      el.pdfFileName.textContent = 'Henüz PDF seçilmedi (tıklayın veya sürükleyin)';
+      el.pdfStatusBadge.textContent = 'Bekleniyor';
+      el.pdfStatusBadge.style.color = 'var(--text-muted)';
+      el.xlsxFileName.textContent = 'Henüz Excel seçilmedi (sadece PDF çevirisi için boş bırakabilirsiniz)';
+      el.xlsxStatusBadge.textContent = 'Opsiyonel';
+      el.xlsxStatusBadge.style.color = 'var(--text-muted)';
+      el.filterPills.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+
+      renderAll();
+      showToast('Çalışma alanı sıfırlandı.');
+    });
+
+    el.btnTheme.addEventListener('click', () => {
+      document.documentElement.classList.toggle('light');
+    });
+  </script>
+</body>
+</html>
