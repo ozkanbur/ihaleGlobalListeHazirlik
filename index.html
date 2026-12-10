@@ -168,6 +168,7 @@
       align-items: center;
       gap: 8px;
       margin-top: 1px;
+      flex-wrap: wrap;
     }
 
     .live-pill {
@@ -380,7 +381,70 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 290px;
+      max-width: 310px;
+    }
+
+    /* Multi-PDF Chips Container */
+    .pdf-chips-list {
+      display: none;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .pdf-chips-list.visible {
+      display: flex;
+    }
+
+    .pdf-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-size: 0.74rem;
+      color: var(--text-primary);
+      max-width: 100%;
+    }
+
+    .pdf-chip-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      max-width: 185px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pdf-chip-count {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.16);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    html.light .pdf-chip-count {
+      color: #047857;
+    }
+
+    .pdf-chip-remove {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.82rem;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .pdf-chip-remove:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
     }
 
     /* Auction Metadata Strip */
@@ -728,6 +792,15 @@
       text-align: center;
     }
 
+    .source-subtag {
+      display: inline-block;
+      margin-top: 2px;
+      margin-left: 7px;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
     .row-tag {
       display: inline-flex;
       align-items: center;
@@ -880,7 +953,7 @@
           <div class="brand-title">OGM e-Satış PDF → Excel Stüdyosu</div>
           <div class="brand-sub">
             <span class="live-pill"><span class="pulse-dot"></span> %100 Tarayıcı İçi (Çevrimdışı)</span>
-            <span>Koordinat Bazlı Ayrıştırıcı &amp; Akıllı İstif Eşleştirme</span>
+            <span>Çoklu İlan Birleştirici &amp; Akıllı İstif Eşleştirme</span>
             <span style="opacity:0.45;">•</span>
             <span style="font-weight:700;color:var(--text-primary);">Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü</span>
           </div>
@@ -910,14 +983,14 @@
 
     <!-- Dual Dropzone Bento Grid -->
     <section class="upload-grid">
-      <!-- Dropzone 1: PDF -->
+      <!-- Dropzone 1: Multi-PDF -->
       <div class="drop-card" id="pdfDropzone" tabindex="0" role="button" aria-label="OGM e-Satış İlan PDF Yükle">
-        <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden />
+        <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple hidden />
         <div class="drop-card-top">
           <div>
-            <span class="step-badge emerald">1. Adım · İlan Belgesi</span>
+            <span class="step-badge emerald">1. Adım · Çoklu İlan Belgesi</span>
             <h2 class="drop-title">OGM e-Satış Satış Öncesi Bilgi Cetveli (.PDF)</h2>
-            <p class="drop-desc">Global (GLB) veya karma ilanı sürükleyin. <code>GLB</code> satırlarının tahmini adet/m³ değerleri silinir; daha önceden ihaleye çıkmış istifler otomatik renklenir.</p>
+            <p class="drop-desc">1 veya birden fazla ilan PDF'ini aynı anda ya da peş peşe sürükleyin. Tüm partiler tek listede birleştirilir, <code>GLB</code> değerleri silinir ve önceden ilana çıkmış istifler sarı renklenir.</p>
           </div>
           <div class="drop-icon-wrap">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -925,8 +998,9 @@
             </svg>
           </div>
         </div>
+        <div class="pdf-chips-list" id="pdfChipsList"></div>
         <div class="file-status-bar">
-          <span class="file-name-tag" id="pdfFileName">Henüz PDF seçilmedi (tıklayın veya sürükleyin)</span>
+          <span class="file-name-tag" id="pdfFileName">Henüz PDF seçilmedi (birden fazla dosya seçebilir veya sürükleyebilirsiniz)</span>
           <span id="pdfStatusBadge" style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">Bekleniyor</span>
         </div>
       </div>
@@ -938,7 +1012,7 @@
           <div>
             <span class="step-badge">2. Adım · İsteğe Bağlı Eşleştirme</span>
             <h2 class="drop-title">ORBİS Barkodlu İcmal / İstif Listesi (.XLSX)</h2>
-            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralayıp ilgili partilere işler.</p>
+            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralayıp yüklü tüm PDF'lerdeki ilgili partilere dağıtır.</p>
           </div>
           <div class="drop-icon-wrap" style="color: var(--accent-cyan);">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1083,8 +1157,8 @@
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                     </svg>
                   </div>
-                  <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'ini yükleyin</div>
-                  <div style="font-size:0.82rem;margin-top:4px;">1 parti veya 100+ partilik çok sayfalı ilanlar otomatik ayrıştırılır. Ardından isterseniz ORBİS istif Excel'ini yükleyerek boş partileri otomatik doldurabilirsiniz.</div>
+                  <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'lerini yükleyin</div>
+                  <div style="font-size:0.82rem;margin-top:4px;">1 veya birden fazla ilanı aynı anda seçebilir ya da sırayla sürükleyebilirsiniz. Ardından ORBİS istif Excel'ini yükleyerek tüm boş partileri tek seferde doldurup tek Excel olarak indirebilirsiniz.</div>
                 </div>
               </td>
             </tr>
@@ -1120,7 +1194,7 @@
 
     // Application State
     const state = {
-      pdfFileName: '',
+      loadedPdfs: [],    // Array of { id, fileName, meta, rows }
       xlsxFileName: '',
       meta: {
         bolge: '',
@@ -1131,7 +1205,7 @@
         pdfTotalParti: null,
         pdfTotalM3: null
       },
-      basePdfRows: [],   // Immutable parsed rows from PDF
+      basePdfRows: [],   // Combined & sequentially numbered rows across all loaded PDFs
       workingRows: [],   // Current rows after Excel merge & inline edits
       excelStacks: [],   // Parsed stacks from second Excel
       reconciliation: [],
@@ -1144,6 +1218,7 @@
     const el = {
       pdfDropzone: document.getElementById('pdfDropzone'),
       pdfInput: document.getElementById('pdfInput'),
+      pdfChipsList: document.getElementById('pdfChipsList'),
       pdfFileName: document.getElementById('pdfFileName'),
       pdfStatusBadge: document.getElementById('pdfStatusBadge'),
 
@@ -1216,11 +1291,8 @@
     function repairOgmText(str) {
       if (!str) return '';
       let s = String(str).replace(/\s+/g, ' ').trim();
-      // Fix missing Turkish 'İ' before 'n.' (e.g. "2.Sn.Nb. n." -> "2.Sn.Nb.İn.")
       s = s.replace(/(\b[123]\.Sn\.[A-Za-zÇĞİÖŞÜçğıöşü]{2}\.)\s*n\./g, '$1İn.');
-      // Fix uppercase 'KI.' -> 'Kl.' (Kalın)
       s = s.replace(/(\b[123]\.Sn\.[A-Za-zÇĞİÖŞÜçğıöşü]{2}\.)\s*KI\./g, '$1Kl.');
-      // Fix common missing Turkish characters in OGM species names if font dropped them
       s = s.replace(/\bSarıçam\b/gi, 'Sarıçam')
            .replace(/\bGöknar\b/gi, 'Göknar')
            .replace(/\bKayın\b/gi, 'Kayın')
@@ -1232,10 +1304,10 @@
       return s;
     }
 
-    // Normalization key for matching Cinsi, Nevi, Boy ve Sınıf (handles "Kl.Sapsız" vs "Kl. Sapsız")
+    // Normalization key for matching Cinsi, Nevi, Boy ve Sınıf
     function normalizeClassKey(str) {
       return repairOgmText(str)
-        .replace(/\.\s*/g, '.') // unify space after dot ("3.Sn.Nb.Kl. Sapsız" === "3.Sn.Nb.Kl.Sapsız")
+        .replace(/\.\s*/g, '.')
         .replace(/\s+/g, ' ')
         .trim()
         .toLocaleLowerCase('tr-TR');
@@ -1257,7 +1329,6 @@
       if (s.includes('/')) {
         s = s.split('/').pop().trim();
       }
-      // Extract digits if clean integer
       if (/^\d+$/.test(s)) {
         const num = parseInt(s, 10);
         return { isGlb: false, value: String(num), numeric: num };
@@ -1265,7 +1336,7 @@
       return { isGlb: false, value: s, numeric: null };
     }
 
-        // Extract plain text/number safely from ExcelJS cell (handles richText, formulas, hyperlinks)
+    // Extract plain text/number safely from ExcelJS cell
     function getCellPlainText(cell) {
       if (!cell || cell.value === null || cell.value === undefined) return '';
       const v = cell.value;
@@ -1289,7 +1360,6 @@
       return String(v);
     }
 
-    // Parse Turkish number (e.g. "20,000" -> 20, "1.260,000" -> 1260)
     function parseTrNumber(raw) {
       if (typeof raw === 'number') return isFinite(raw) ? raw : 0;
       if (!raw) return 0;
@@ -1312,9 +1382,9 @@
     }
 
     // =========================================================================
-    // 1. COORDINATE-BASED OGM e-SATIŞ PDF PARSER
+    // 1. COORDINATE-BASED OGM e-SATIŞ PDF PARSER (PER FILE)
     // =========================================================================
-    async function parseOgmPdf(arrayBuffer) {
+    async function parseOgmPdf(arrayBuffer, fileName = '') {
       const loadingTask = pdfjsLib.getDocument({
         data: arrayBuffer,
         useSystemFonts: true
@@ -1342,7 +1412,6 @@
         const scaleX = (viewport.width || 595) / 595.0;
         const textContent = await page.getTextContent();
 
-        // Map all non-empty items with exact X, Y coordinates
         const items = [];
         for (const item of textContent.items) {
           const str = (item.str || '').trim();
@@ -1353,7 +1422,6 @@
           items.push({ str, x, y, w });
         }
 
-        // Group items into horizontal lines within Y tolerance (±4.2 pt)
         items.sort((a, b) => b.y - a.y || a.x - b.x);
         const lines = [];
         for (const it of items) {
@@ -1367,10 +1435,7 @@
         lines.sort((a, b) => b.y - a.y);
         lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
 
-        // Find table header Y on this page (contains "Parti No" or "İstifNo" / "Satış Yeri")
         let headerY = null;
-        // Exact OGM e-Satış A4 vertical table border X-coordinates:
-        // [30, 51, 115, 226, 278, 321, 364, 392, 431, 483, 535, 585]
         let colBounds = {
           siraMax: 51 * scaleX,
           satisMax: 115 * scaleX,
@@ -1390,7 +1455,6 @@
           }
         }
 
-        // Extract exact drawn vertical table grid lines from PDF vector operators if available
         try {
           if (headerY !== null && page.getOperatorList && pdfjsLib.OPS) {
             const opList = await page.getOperatorList();
@@ -1435,7 +1499,6 @@
               }
             }
             const sortedGridXs = Array.from(vertXs).sort((a, b) => a - b);
-            // Standard OGM table has 12 vertical border lines (11 columns)
             if (sortedGridXs.length >= 9) {
               colBounds.siraMax = sortedGridXs[1];
               colBounds.satisMax = sortedGridXs[2];
@@ -1451,7 +1514,6 @@
           // Keep calibrated OGM A4 grid bounds
         }
 
-        // Extract top metadata on Page 1 (above headerY)
         if (pageNum === 1 && headerY !== null) {
           for (const line of lines) {
             if (line.y <= headerY + 2) continue;
@@ -1464,7 +1526,7 @@
               const valParts = line.items.filter(i => i.x >= 165 && i.x < 430).map(i => i.str);
               if (valParts.length) meta.isletme = repairOgmText(valParts.join(' '));
             }
-            const tItem = line.items.find(i => /^\d{2}\/\d{2}\/\d{4}$/.test(i.str));
+            const tItem = line.items.find(i => /^\d{2}[./]\d{2}[./]\d{4}$/.test(i.str));
             if (tItem) meta.tarih = tItem.str;
 
             const sItem = line.items.find(i => /^\d{2}:\d{2}$/.test(i.str));
@@ -1477,7 +1539,6 @@
           }
         }
 
-        // Skip sub-header line ("No", "Adet", "M3/Ster", "TL") just below headerY
         const dataStartLimitY = headerY !== null ? headerY - 16 : 820;
 
         for (const line of lines) {
@@ -1485,7 +1546,6 @@
 
           const joinedLine = line.items.map(i => i.str).join(' ');
 
-          // Stop completely at TOPLAM: row (ignores Page 3 terms & bank IBANs)
           if (/^TOPLAM\s*:?/i.test(joinedLine)) {
             const totalNums = line.items.filter(i => i.x >= colBounds.istifMax);
             const partiItem = totalNums.find(i => i.x < colBounds.partiMax);
@@ -1496,7 +1556,6 @@
             break;
           }
 
-          // Bucket tokens into columns by X coordinate
           const cols = {
             sira: [],
             satis: [],
@@ -1527,7 +1586,6 @@
           const adetRaw = cols.adet.join('').trim();
           const m3Raw = cols.m3.join('').trim();
 
-          // Check if this is a multi-line text continuation of the previous row
           if (!siraRaw && !partiRaw && !istifRaw && (satisRaw || cinsRaw) && extractedRows.length > 0) {
             const prev = extractedRows[extractedRows.length - 1];
             if (satisRaw) prev.satisYeri = `${prev.satisYeri} ${satisRaw}`.trim();
@@ -1535,23 +1593,21 @@
             continue;
           }
 
-          // Valid data row must have a Parti No or Sıra No + Cinsi
           if (!partiRaw && !siraRaw) continue;
           if (!cinsRaw && !satisRaw) continue;
 
-          // Sequential Sıra No correction (fixes line-border digit bleed like "17" -> 7, "160" -> 60)
           const expectedSira = extractedRows.length + 1;
           let parsedSira = parseInt(siraRaw.replace(/\D/g, ''), 10);
           if (!parsedSira || parsedSira !== expectedSira) {
             parsedSira = expectedSira;
           }
 
-          // İstif No rule: GLB -> empty; any number -> preserved & marked preset
           const istifParsed = parseCleanIstifNo(istifRaw);
           const hasPresetIstif = !istifParsed.isGlb && istifParsed.value !== '';
 
           extractedRows.push({
             siraNo: parsedSira,
+            sourcePdf: fileName.replace(/\.pdf$/i, ''),
             satisYeri: satisRaw,
             cinsi: cinsRaw,
             istifNo: hasPresetIstif ? istifParsed.value : '',
@@ -1560,13 +1616,99 @@
             adet: hasPresetIstif ? (parseInt(adetRaw.replace(/\D/g, ''), 10) || 0) : null,
             m3: hasPresetIstif ? parseTrNumber(m3Raw) : null,
             isPresetInPdf: hasPresetIstif,
-            status: hasPresetIstif ? 'preset' : 'empty' // 'preset' | 'matched' | 'empty'
+            status: hasPresetIstif ? 'preset' : 'empty'
           });
         }
       }
 
       return { meta, rows: extractedRows };
     }
+
+    // Merge all loaded PDFs into unified sequential rows and combined metadata
+    function rebuildBasePdfRows() {
+      const combinedRows = [];
+      const bolgeSet = new Set();
+      const isletmeSet = new Set();
+      const tarihSaatSet = new Set();
+      const yerSet = new Set();
+      let sumDeclaredParti = 0;
+      let allDeclared = state.loadedPdfs.length > 0;
+
+      for (const pdfDoc of state.loadedPdfs) {
+        if (pdfDoc.meta.bolge) bolgeSet.add(pdfDoc.meta.bolge);
+        if (pdfDoc.meta.isletme) isletmeSet.add(pdfDoc.meta.isletme);
+        const ts = [pdfDoc.meta.tarih, pdfDoc.meta.saat].filter(Boolean).join(' ');
+        if (ts) tarihSaatSet.add(ts);
+        if (pdfDoc.meta.yer) yerSet.add(pdfDoc.meta.yer);
+
+        if (pdfDoc.meta.pdfTotalParti !== null) {
+          sumDeclaredParti += pdfDoc.meta.pdfTotalParti;
+        } else {
+          allDeclared = false;
+        }
+
+        for (const r of pdfDoc.rows) {
+          combinedRows.push({
+            ...r,
+            siraNo: combinedRows.length + 1
+          });
+        }
+      }
+
+      state.basePdfRows = combinedRows;
+      state.meta = {
+        bolge: Array.from(bolgeSet).join(' / '),
+        isletme: Array.from(isletmeSet).join(' / '),
+        tarih: Array.from(tarihSaatSet).join(' | '),
+        saat: '',
+        yer: Array.from(yerSet).join(' / '),
+        pdfTotalParti: allDeclared && state.loadedPdfs.length > 0 ? sumDeclaredParti : null,
+        pdfTotalM3: null
+      };
+
+      updatePdfDropzoneUI();
+    }
+
+    function updatePdfDropzoneUI() {
+      const count = state.loadedPdfs.length;
+      if (count === 0) {
+        el.pdfDropzone.classList.remove('loaded');
+        el.pdfChipsList.classList.remove('visible');
+        el.pdfChipsList.innerHTML = '';
+        el.pdfFileName.textContent = 'Henüz PDF seçilmedi (birden fazla dosya seçebilir veya sürükleyebilirsiniz)';
+        el.pdfStatusBadge.textContent = 'Bekleniyor';
+        el.pdfStatusBadge.style.color = 'var(--text-muted)';
+        return;
+      }
+
+      el.pdfDropzone.classList.add('loaded');
+      el.pdfChipsList.classList.add('visible');
+      el.pdfChipsList.innerHTML = state.loadedPdfs.map(doc => `
+        <span class="pdf-chip" title="${escapeHtml(doc.fileName)}">
+          <span class="pdf-chip-name">${escapeHtml(doc.fileName)}</span>
+          <span class="pdf-chip-count">${doc.rows.length} parti</span>
+          <button type="button" class="pdf-chip-remove" data-remove-pdf="${escapeHtml(doc.id)}" title="Bu PDF'i kaldır">✕</button>
+        </span>
+      `).join('');
+
+      el.pdfFileName.textContent = count === 1
+        ? state.loadedPdfs[0].fileName
+        : `${count} PDF birleştirildi (yeni PDF ekleyebilirsiniz)`;
+      el.pdfStatusBadge.textContent = `${state.basePdfRows.length} Parti Hazır`;
+      el.pdfStatusBadge.style.color = '#10b981';
+    }
+
+    // Handle removing an individual PDF chip without triggering file dialog
+    el.pdfChipsList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-pdf]');
+      if (!btn) return;
+      e.stopPropagation();
+      const id = btn.dataset.removePdf;
+      state.loadedPdfs = state.loadedPdfs.filter(d => d.id !== id);
+      rebuildBasePdfRows();
+      recomputeWorkspace();
+      showToast('Seçilen PDF listeden çıkarıldı.');
+    });
 
     // =========================================================================
     // 2. SECOND EXCEL (ORBİS İCMAL / İSTİF LİSTESİ) PARSER
@@ -1575,7 +1717,6 @@
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(arrayBuffer);
 
-      // Find best worksheet (prefer sheet named 'in' or first sheet with matching headers)
       let targetSheet = workbook.getWorksheet('in') || workbook.worksheets[0];
       let headerRowIdx = -1;
       let colMap = null;
@@ -1641,7 +1782,6 @@
           ? repairOgmText(getCellPlainText(row.getCell(colMap.depot)))
           : '';
 
-        // Strip "/" and year prefix ("2026/10" -> 10)
         const parsedIstif = parseCleanIstifNo(istifStr);
         if (parsedIstif.numeric === null) continue;
 
@@ -1675,14 +1815,13 @@
         });
       }
 
-      // Sort strictly ascending by cleaned numeric İstif No (1, 2, ..., 10, ...)
       stacks.sort((a, b) => a.istifNumeric - b.istifNumeric);
 
       return { stacks, duplicateWarnings };
     }
 
     // =========================================================================
-    // 3. RECONCILE & ASSIGN STACKS TO PDF AUCTION LOTS
+    // 3. RECONCILE & ASSIGN STACKS TO COMBINED PDF AUCTION LOTS
     // =========================================================================
     function recomputeWorkspace() {
       if (!state.basePdfRows.length) {
@@ -1692,18 +1831,14 @@
         return;
       }
 
-      // Deep clone PDF rows
       const rows = state.basePdfRows.map(r => ({ ...r }));
-
-      // Clone & reset stacks
       const stacks = state.excelStacks.map(s => ({ ...s, used: false }));
 
       if (stacks.length > 0) {
-        // Step A: Update rows where İstif No was ALREADY numeric in the PDF
+        // Step A: Update rows where İstif No was ALREADY numeric in any PDF
         for (const row of rows) {
           if (row.isPresetInPdf && row.istifNumeric !== null) {
             const rowDepotKey = normalizeDepotKey(row.satisYeri);
-            const rowClassKey = normalizeClassKey(row.cinsi);
 
             let matchIdx = stacks.findIndex(
               s => !s.used && s.istifNumeric === row.istifNumeric &&
@@ -1728,13 +1863,11 @@
           const rowDepotKey = normalizeDepotKey(row.satisYeri);
           const rowClassKey = normalizeClassKey(row.cinsi);
 
-          // Exact match on Depot + Class
           let matchIdx = stacks.findIndex(
             s => !s.used && s.classKey === rowClassKey &&
                  (!s.depotKey || !rowDepotKey || s.depotKey === rowDepotKey)
           );
 
-          // Fallback match on Class alone if depot text differs
           if (matchIdx === -1) {
             matchIdx = stacks.findIndex(s => !s.used && s.classKey === rowClassKey);
           }
@@ -1805,6 +1938,7 @@
     function renderAll() {
       const rows = state.workingRows;
       const hasRows = rows.length > 0;
+      const multiPdf = state.loadedPdfs.length > 1;
 
       el.btnExportExcel.disabled = !hasRows;
       el.btnReport.disabled = !hasRows;
@@ -1814,16 +1948,17 @@
         el.metaBanner.classList.add('visible');
         el.metaBolge.textContent = state.meta.bolge || '—';
         el.metaIsletme.textContent = state.meta.isletme || '—';
-        el.metaTarih.textContent = [state.meta.tarih, state.meta.saat].filter(Boolean).join(' · ') || '—';
+        el.metaTarih.textContent = state.meta.tarih || '—';
         el.metaYer.textContent = state.meta.yer || '—';
 
+        const pdfPrefix = multiPdf ? `${state.loadedPdfs.length} PDF · ` : '';
         if (state.meta.pdfTotalParti !== null) {
           const ok = state.meta.pdfTotalParti === rows.length;
           el.metaPdfTotalBadge.textContent = ok
-            ? `PDF Doğrulandı: ${rows.length} Parti`
-            : `PDF: ${rows.length} / ${state.meta.pdfTotalParti} Parti`;
+            ? `${pdfPrefix}Doğrulandı: ${rows.length} Parti`
+            : `${pdfPrefix}${rows.length} / ${state.meta.pdfTotalParti} Parti`;
         } else {
-          el.metaPdfTotalBadge.textContent = `${rows.length} Parti Ayrıştırıldı`;
+          el.metaPdfTotalBadge.textContent = `${pdfPrefix}${rows.length} Parti Ayrıştırıldı`;
         }
       } else {
         el.metaBanner.classList.remove('visible');
@@ -1839,7 +1974,7 @@
 
       el.kpiTotalParti.textContent = formatInt(rows.length);
       el.kpiTotalSub.textContent = hasRows
-        ? `${presetRows.length} belli · ${rows.length - presetRows.length} global (GLB)`
+        ? `${multiPdf ? state.loadedPdfs.length + ' ilan · ' : ''}${presetRows.length} belli · ${rows.length - presetRows.length} global (GLB)`
         : "PDF yüklendiğinde güncellenir";
 
       el.kpiPresetCount.textContent = formatInt(presetRows.length);
@@ -1852,7 +1987,7 @@
       el.cntMatched.textContent = matchedRows.length;
       el.cntEmpty.textContent = emptyRows.length;
 
-      // Warning banner if Excel loaded but some PDF lots couldn't be matched or duplicates exist
+      // Warning banner
       const warnings = [...state.duplicateWarnings];
       if (state.excelStacks.length > 0 && emptyRows.length > 0) {
         warnings.push(`İkinci Excel'de yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
@@ -1872,7 +2007,7 @@
         if (state.activeFilter === 'empty' && !( !r.isPresetInPdf && r.status === 'empty' )) return false;
 
         if (q) {
-          const hay = `${r.siraNo} ${r.satisYeri} ${r.cinsi} ${r.istifNo} ${r.partiNo}`.toLocaleLowerCase('tr-TR');
+          const hay = `${r.siraNo} ${r.satisYeri} ${r.cinsi} ${r.istifNo} ${r.partiNo} ${r.sourcePdf || ''}`.toLocaleLowerCase('tr-TR');
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1888,8 +2023,8 @@
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                   </svg>
                 </div>
-                <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'ini yükleyin</div>
-                <div style="font-size:0.82rem;margin-top:4px;">1 parti veya 100+ partilik çok sayfalı ilanlar otomatik ayrıştırılır. Ardından isterseniz ORBİS istif Excel'ini yükleyerek boş partileri otomatik doldurabilirsiniz.</div>
+                <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">Başlamak için OGM e-Satış İlan PDF'lerini yükleyin</div>
+                <div style="font-size:0.82rem;margin-top:4px;">1 veya birden fazla ilanı aynı anda seçebilir ya da sırayla sürükleyebilirsiniz. Ardından ORBİS istif Excel'ini yükleyerek tüm boş partileri tek seferde doldurup tek Excel olarak indirebilirsiniz.</div>
               </div>
             </td>
           </tr>`;
@@ -1917,12 +2052,16 @@
 
         const adetDisplay = (r.adet === null || r.adet === undefined) ? '' : formatInt(r.adet);
         const m3Display = (r.m3 === null || r.m3 === undefined) ? '' : formatM3(r.m3);
+        const sourceTagHtml = multiPdf && r.sourcePdf
+          ? `<span class="source-subtag" title="Kaynak PDF">📄 ${escapeHtml(r.sourcePdf)}</span>`
+          : '';
 
         return `
           <tr class="${rowClass}">
             <td class="center-col mono" style="font-weight:600;">${r.siraNo}</td>
             <td>
               <input class="cell-input" data-idx="${idx}" data-field="satisYeri" value="${escapeHtml(r.satisYeri)}" />
+              ${sourceTagHtml}
             </td>
             <td>
               <input class="cell-input" data-idx="${idx}" data-field="cinsi" value="${escapeHtml(r.cinsi)}" />
@@ -1976,7 +2115,7 @@
     });
 
     // =========================================================================
-    // 5. STYLED EXCEL (.XLSX) EXPORT VIA EXCELJS
+    // 5. STYLED SINGLE EXCEL (.XLSX) EXPORT VIA EXCELJS
     // =========================================================================
     async function exportStyledExcel() {
       if (!state.workingRows.length) return;
@@ -1989,7 +2128,6 @@
         views: [{ state: 'frozen', ySplit: el.chkIncludeMeta.checked ? 5 : 1 }]
       });
 
-      // Exact 7 columns requested by user
       const colWidths = [10, 22, 34, 14, 14, 14, 16];
       colWidths.forEach((w, i) => {
         ws.getColumn(i + 1).width = w;
@@ -2014,8 +2152,9 @@
 
         ws.mergeCells('A2:G2');
         const r2 = ws.getCell('A2');
-        const tarihStr = [state.meta.tarih, state.meta.saat, state.meta.yer].filter(Boolean).join(' | ');
-        r2.value = `AÇIK ARTIRMALI SATIŞ ÖNCESİ BİLGİ CETVELİ${tarihStr ? '  (' + tarihStr + ')' : ''}`;
+        const tarihStr = [state.meta.tarih, state.meta.yer].filter(Boolean).join(' | ');
+        const multiTag = state.loadedPdfs.length > 1 ? ` [${state.loadedPdfs.length} İlan Birleştirildi]` : '';
+        r2.value = `AÇIK ARTIRMALI SATIŞ ÖNCESİ BİLGİ CETVELİ${multiTag}${tarihStr ? '  (' + tarihStr + ')' : ''}`;
         r2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF334155' } };
         r2.alignment = { vertical: 'middle', horizontal: 'left' };
         ws.getRow(2).height = 20;
@@ -2099,12 +2238,11 @@
           };
           cell.border = thinBorder;
 
-          // ONLY rows whose İstif No was already a number in PDF get colored!
           if (r.isPresetInPdf) {
             cell.fill = {
               type: 'pattern',
               pattern: 'solid',
-              fgColor: { argb: 'FFFEF08A' } // Warm soft amber-yellow highlight
+              fgColor: { argb: 'FFFEF08A' }
             };
           }
 
@@ -2123,7 +2261,6 @@
         });
       });
 
-      // Clean engineering signature row below the table
       const sigRowNum = headerRowNum + state.workingRows.length + 2;
       ws.mergeCells(`A${sigRowNum}:G${sigRowNum}`);
       const sigCell = ws.getCell(`A${sigRowNum}`);
@@ -2138,11 +2275,18 @@
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const baseName = state.pdfFileName
-        ? state.pdfFileName.replace(/\.pdf$/i, '')
-        : 'OGM_eSatis_Listesi';
+
+      let downloadName = 'OGM_eSatis_Listesi_Duzenlenmis.xlsx';
+      if (state.loadedPdfs.length === 1) {
+        const baseName = state.loadedPdfs[0].fileName.replace(/\.pdf$/i, '');
+        downloadName = `${baseName}_Duzenlenmis.xlsx`;
+      } else if (state.loadedPdfs.length > 1) {
+        const firstBase = state.loadedPdfs[0].fileName.replace(/\.pdf$/i, '');
+        downloadName = `${firstBase}_ve_${state.loadedPdfs.length - 1}_Ilan_Birlesik.xlsx`;
+      }
+
       a.href = url;
-      a.download = `${baseName}_Duzenlenmis.xlsx`;
+      a.download = downloadName;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -2152,9 +2296,9 @@
     }
 
     // =========================================================================
-    // 6. EVENT LISTENERS (DRAG & DROP, FILTERS, MODAL, THEME)
+    // 6. EVENT LISTENERS (MULTI-PDF DRAG & DROP, FILTERS, MODAL, THEME)
     // =========================================================================
-    function wireDropzone(zoneEl, inputEl, onFile) {
+    function wireDropzone(zoneEl, inputEl, onFiles) {
       zoneEl.addEventListener('click', () => inputEl.click());
       zoneEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -2170,36 +2314,60 @@
       zoneEl.addEventListener('drop', (e) => {
         e.preventDefault();
         zoneEl.classList.remove('dragover');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-          onFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          onFiles(Array.from(e.dataTransfer.files));
         }
       });
       inputEl.addEventListener('change', () => {
-        if (inputEl.files && inputEl.files[0]) {
-          onFile(inputEl.files[0]);
+        if (inputEl.files && inputEl.files.length > 0) {
+          onFiles(Array.from(inputEl.files));
+          inputEl.value = '';
         }
       });
     }
 
-    wireDropzone(el.pdfDropzone, el.pdfInput, async (file) => {
+    wireDropzone(el.pdfDropzone, el.pdfInput, async (files) => {
+      const pdfFiles = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+      if (!pdfFiles.length) {
+        showToast('Lütfen yalnızca .pdf uzantılı ilan dosyaları seçin.', 'warn');
+        return;
+      }
+
       try {
         el.pdfStatusBadge.textContent = 'Okunuyor...';
-        const buf = await file.arrayBuffer();
-        const { meta, rows } = await parseOgmPdf(buf);
-        if (!rows.length) {
-          throw new Error('PDF içerisinde OGM ihale tablosu satırı bulunamadı.');
+        let addedPartiCount = 0;
+
+        for (const file of pdfFiles) {
+          const buf = await file.arrayBuffer();
+          const { meta, rows } = await parseOgmPdf(buf, file.name);
+          if (!rows.length) {
+            showToast(`"${file.name}" içinde tablo satırı bulunamadı, atlandı.`, 'warn');
+            continue;
+          }
+
+          // Replace if same filename already loaded, otherwise append
+          const existingIdx = state.loadedPdfs.findIndex(d => d.fileName === file.name);
+          const docEntry = {
+            id: `${file.name}_${file.size}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            fileName: file.name,
+            meta,
+            rows
+          };
+
+          if (existingIdx !== -1) {
+            state.loadedPdfs[existingIdx] = docEntry;
+          } else {
+            state.loadedPdfs.push(docEntry);
+          }
+          addedPartiCount += rows.length;
         }
-        state.pdfFileName = file.name;
-        state.meta = meta;
-        state.basePdfRows = rows;
 
-        el.pdfDropzone.classList.add('loaded');
-        el.pdfFileName.textContent = file.name;
-        el.pdfStatusBadge.textContent = `${rows.length} Parti Hazır`;
-        el.pdfStatusBadge.style.color = '#10b981';
-
+        rebuildBasePdfRows();
         recomputeWorkspace();
-        showToast(`PDF ayrıştırıldı: ${rows.length} parti yüklendi.`, 'success');
+
+        if (addedPartiCount > 0) {
+          showToast(`${pdfFiles.length} PDF işlendi (${addedPartiCount} parti). Toplam ${state.basePdfRows.length} parti hazır.`, 'success');
+        }
       } catch (err) {
         console.error(err);
         el.pdfStatusBadge.textContent = 'Hata';
@@ -2208,7 +2376,9 @@
       }
     });
 
-    wireDropzone(el.xlsxDropzone, el.xlsxInput, async (file) => {
+    wireDropzone(el.xlsxDropzone, el.xlsxInput, async (files) => {
+      const file = files[0];
+      if (!file) return;
       try {
         el.xlsxStatusBadge.textContent = 'İşleniyor...';
         const buf = await file.arrayBuffer();
@@ -2265,7 +2435,7 @@
 
       el.reportModalBody.innerHTML = `
         <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px;">
-          Her emval cinsi için ilandaki parti adedi ile yüklenen Excel'deki istif adetlerinin karşılaştırmasıdır.
+          Her emval cinsi için yüklü ilanlardaki toplam parti adedi ile Excel'deki istif adetlerinin karşılaştırmasıdır.
         </p>
         <div class="table-wrap" style="max-height:420px;">
           <table>
@@ -2294,7 +2464,7 @@
     });
 
     el.btnReset.addEventListener('click', () => {
-      state.pdfFileName = '';
+      state.loadedPdfs = [];
       state.xlsxFileName = '';
       state.meta = { bolge: '', isletme: '', tarih: '', saat: '', yer: '', pdfTotalParti: null, pdfTotalM3: null };
       state.basePdfRows = [];
@@ -2308,11 +2478,9 @@
       el.pdfInput.value = '';
       el.xlsxInput.value = '';
       el.searchInput.value = '';
-      el.pdfDropzone.classList.remove('loaded');
+      updatePdfDropzoneUI();
+
       el.xlsxDropzone.classList.remove('loaded');
-      el.pdfFileName.textContent = 'Henüz PDF seçilmedi (tıklayın veya sürükleyin)';
-      el.pdfStatusBadge.textContent = 'Bekleniyor';
-      el.pdfStatusBadge.style.color = 'var(--text-muted)';
       el.xlsxFileName.textContent = 'Henüz Excel seçilmedi (sadece PDF çevirisi için boş bırakabilirsiniz)';
       el.xlsxStatusBadge.textContent = 'Opsiyonel';
       el.xlsxStatusBadge.style.color = 'var(--text-muted)';
