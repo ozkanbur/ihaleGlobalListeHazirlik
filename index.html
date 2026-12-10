@@ -32,6 +32,7 @@
       --accent-emerald-glow: rgba(16, 185, 129, 0.22);
       --accent-cyan: #06b6d4;
       --accent-indigo: #6366f1;
+      --accent-rose: #f43f5e;
       --row-preset-bg: rgba(245, 158, 11, 0.18);
       --row-preset-border: rgba(245, 158, 11, 0.45);
       --row-preset-text: #fcd34d;
@@ -54,6 +55,7 @@
       --accent-emerald-glow: rgba(5, 150, 105, 0.14);
       --accent-cyan: #0284c7;
       --accent-indigo: #4f46e5;
+      --accent-rose: #e11d48;
       --row-preset-bg: #fef3c7;
       --row-preset-border: #f59e0b;
       --row-preset-text: #92400e;
@@ -65,6 +67,10 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
     }
 
     body {
@@ -832,6 +838,79 @@
       color: var(--text-muted);
     }
 
+    .row-tag.unmatched-excel {
+      background: rgba(244, 63, 94, 0.14);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.32);
+    }
+    html.light .row-tag.unmatched-excel {
+      color: #be123c;
+      background: rgba(225, 29, 72, 0.1);
+    }
+
+    /* Unmatched Excel Stacks Dedicated Panel */
+    .unmatched-section {
+      display: none;
+      margin-top: 22px;
+      border-radius: 20px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .unmatched-section.visible {
+      display: block;
+    }
+
+    .unmatched-section.all-clear {
+      border-color: rgba(16, 185, 129, 0.32);
+    }
+
+    .unmatched-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(244, 63, 94, 0.05);
+    }
+
+    .unmatched-section.all-clear .unmatched-header {
+      background: rgba(16, 185, 129, 0.05);
+      border-bottom: none;
+    }
+
+    .unmatched-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .unmatched-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-primary);
+    }
+
+    .unmatched-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .unmatched-stats-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     /* Empty State */
     .empty-state {
       padding: 64px 24px;
@@ -1012,7 +1091,7 @@
           <div>
             <span class="step-badge">2. Adım · İsteğe Bağlı Eşleştirme</span>
             <h2 class="drop-title">ORBİS Barkodlu İcmal / İstif Listesi (.XLSX)</h2>
-            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralar ve depo adı ile <code>BR SD</code> ayrımına birebir uyarak partilere dağıtır.</p>
+            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralar ve depo adı ile <code>BR SD</code> ayrımına birebir uyarak partilere dağıtır. Eşleşmeyenler ayrı listelenir.</p>
           </div>
           <div class="drop-icon-wrap" style="color: var(--accent-cyan);">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1058,7 +1137,10 @@
         </svg>
         <span id="alertText"></span>
       </div>
-      <button class="btn" style="padding:5px 10px;font-size:0.76rem;" onclick="document.getElementById('btnReport').click()">Detay Gör</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <a href="#unmatchedSection" class="btn" id="btnJumpUnmatched" style="display:none;padding:5px 10px;font-size:0.76rem;text-decoration:none;">Eşleşmeyenleri Gör ↓</a>
+        <button class="btn" style="padding:5px 10px;font-size:0.76rem;" onclick="document.getElementById('btnReport').click()">Detay Gör</button>
+      </div>
     </div>
 
     <!-- KPI Cards -->
@@ -1167,6 +1249,53 @@
       </div>
     </section>
 
+    <!-- Dedicated Panel: Unmatched Stacks from Uploaded Excel -->
+    <section class="unmatched-section" id="unmatchedSection">
+      <div class="unmatched-header">
+        <div class="unmatched-title-group">
+          <div class="unmatched-title">
+            <span id="unmatchedTitleDot" style="color:var(--accent-rose);">●</span>
+            <span>Excel'den PDF'te Eşleşmeyen (Artan) İstifler</span>
+            <span class="row-tag unmatched-excel" id="unmatchedCountBadge">0 İstif</span>
+          </div>
+          <div class="unmatched-sub" id="unmatchedSubDesc">
+            Yüklenen icmal Excel dosyasında yer alıp PDF ilan satırlarıyla eşleşmeyen istiflerdir. İndirilen Excel'de <strong>Eslesmeyen_Istifler</strong> çalışma sayfasına da aktarılır.
+          </div>
+        </div>
+
+        <div class="unmatched-stats-row" id="unmatchedControlsRow">
+          <div class="file-status-bar" style="padding:6px 12px;">
+            <span style="color:var(--text-secondary);font-size:0.76rem;">Artan Toplam:</span>
+            <span class="mono" style="font-weight:700;font-size:0.8rem;" id="unmatchedTotalsText">0 Adet / 0,000 M³</span>
+          </div>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" class="search-input" id="unmatchedSearchInput" placeholder="Artan istif, depo veya emval ara..." />
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="unmatchedTableWrap" style="max-height:400px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="center-col" style="width:74px;">Sıra No</th>
+              <th style="min-width:165px;">Depo / Satış Yeri</th>
+              <th style="min-width:255px;">Ürün Cins ve Nevi</th>
+              <th class="center-col" style="width:125px;">Ham İstif No</th>
+              <th class="center-col" style="width:110px;">İstif No</th>
+              <th class="num-col" style="width:105px;">Adet</th>
+              <th class="num-col" style="width:125px;">M³</th>
+              <th class="center-col" style="width:155px;">Durum</th>
+            </tr>
+          </thead>
+          <tbody id="unmatchedTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <div class="footer-sig" style="font-weight:600;letter-spacing:0.01em;">
       Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü
     </div>
@@ -1194,7 +1323,7 @@
 
     // Application State
     const state = {
-      loadedPdfs: [],       // Array of { id, fileName, meta, rows }
+      loadedPdfs: [],         // Array of { id, fileName, meta, rows }
       xlsxFileName: '',
       excelHasDepotCol: true,
       meta: {
@@ -1206,13 +1335,15 @@
         pdfTotalParti: null,
         pdfTotalM3: null
       },
-      basePdfRows: [],      // Combined & sequentially numbered rows across all loaded PDFs
-      workingRows: [],      // Current rows after Excel merge & inline edits
-      excelStacks: [],      // Parsed stacks from second Excel
+      basePdfRows: [],        // Combined & sequentially numbered rows across all loaded PDFs
+      workingRows: [],        // Current rows after Excel merge & inline edits
+      excelStacks: [],        // Parsed stacks from second Excel
+      unmatchedStacks: [],    // Stacks from Excel that did NOT match any PDF row
       reconciliation: [],
       duplicateWarnings: [],
       activeFilter: 'all',
-      searchQuery: ''
+      searchQuery: '',
+      unmatchedSearchQuery: ''
     };
 
     // DOM References
@@ -1237,6 +1368,7 @@
 
       alertStrip: document.getElementById('alertStrip'),
       alertText: document.getElementById('alertText'),
+      btnJumpUnmatched: document.getElementById('btnJumpUnmatched'),
 
       kpiTotalParti: document.getElementById('kpiTotalParti'),
       kpiTotalSub: document.getElementById('kpiTotalSub'),
@@ -1258,6 +1390,16 @@
       btnReset: document.getElementById('btnReset'),
       btnTheme: document.getElementById('btnTheme'),
       tableBody: document.getElementById('tableBody'),
+
+      unmatchedSection: document.getElementById('unmatchedSection'),
+      unmatchedTitleDot: document.getElementById('unmatchedTitleDot'),
+      unmatchedCountBadge: document.getElementById('unmatchedCountBadge'),
+      unmatchedSubDesc: document.getElementById('unmatchedSubDesc'),
+      unmatchedControlsRow: document.getElementById('unmatchedControlsRow'),
+      unmatchedTotalsText: document.getElementById('unmatchedTotalsText'),
+      unmatchedSearchInput: document.getElementById('unmatchedSearchInput'),
+      unmatchedTableWrap: document.getElementById('unmatchedTableWrap'),
+      unmatchedTableBody: document.getElementById('unmatchedTableBody'),
 
       reportModal: document.getElementById('reportModal'),
       reportModalBody: document.getElementById('reportModalBody'),
@@ -1875,6 +2017,7 @@
     function recomputeWorkspace() {
       if (!state.basePdfRows.length) {
         state.workingRows = [];
+        state.unmatchedStacks = state.excelStacks.map(s => ({ ...s, used: false }));
         state.reconciliation = [];
         renderAll();
         return;
@@ -1933,8 +2076,31 @@
       }
 
       state.workingRows = rows;
+      state.unmatchedStacks = stacks.filter(s => !s.used);
       buildReconciliationSummary(rows, stacks);
       renderAll();
+    }
+
+    // Re-sync unmatchedStacks if user manually edits İstif No in the table
+    function syncUnmatchedAfterManualEdit() {
+      if (!state.excelStacks.length) {
+        state.unmatchedStacks = [];
+        return;
+      }
+      const stacks = state.excelStacks.map(s => ({ ...s, used: false }));
+      for (const row of state.workingRows) {
+        if (row.istifNumeric === null || row.istifNumeric === undefined) continue;
+        const matchIdx = stacks.findIndex(
+          s => !s.used &&
+               s.istifNumeric === row.istifNumeric &&
+               isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
+        );
+        if (matchIdx !== -1) {
+          stacks[matchIdx].used = true;
+        }
+      }
+      state.unmatchedStacks = stacks.filter(s => !s.used);
+      buildReconciliationSummary(state.workingRows, stacks);
     }
 
     function buildReconciliationSummary(rows, stacks) {
@@ -1977,13 +2143,77 @@
     // =========================================================================
     // 4. UI RENDERING & INLINE EDITING
     // =========================================================================
+    function renderUnmatchedSection() {
+      const hasExcel = state.excelStacks.length > 0;
+      if (!hasExcel) {
+        el.unmatchedSection.classList.remove('visible');
+        return;
+      }
+
+      el.unmatchedSection.classList.add('visible');
+      const unmatched = state.unmatchedStacks;
+      const totalUnmatchedAdet = unmatched.reduce((acc, s) => acc + (Number(s.adet) || 0), 0);
+      const totalUnmatchedM3 = unmatched.reduce((acc, s) => acc + (Number(s.m3) || 0), 0);
+
+      el.unmatchedCountBadge.textContent = `${unmatched.length} İstif`;
+      el.unmatchedTotalsText.textContent = `${formatInt(totalUnmatchedAdet)} Adet / ${formatM3(totalUnmatchedM3)} M³`;
+
+      if (unmatched.length === 0) {
+        el.unmatchedSection.classList.add('all-clear');
+        el.unmatchedTitleDot.style.color = 'var(--accent-emerald)';
+        el.unmatchedCountBadge.className = 'row-tag matched';
+        el.unmatchedCountBadge.textContent = '0 Artan · Tamamı Eşleşti';
+        el.unmatchedSubDesc.textContent = 'Yüklenen icmal Excel dosyasındaki tüm istifler PDF ilan satırlarıyla eksiksiz eşleşti.';
+        el.unmatchedControlsRow.style.display = 'none';
+        el.unmatchedTableWrap.style.display = 'none';
+        return;
+      }
+
+      el.unmatchedSection.classList.remove('all-clear');
+      el.unmatchedTitleDot.style.color = 'var(--accent-rose)';
+      el.unmatchedCountBadge.className = 'row-tag unmatched-excel';
+      el.unmatchedSubDesc.innerHTML = 'Yüklenen icmal Excel dosyasında yer alıp PDF ilan satırlarıyla eşleşmeyen istiflerdir. İndirilen Excel\'de <strong>Eslesmeyen_Istifler</strong> çalışma sayfasına da aktarılır.';
+      el.unmatchedControlsRow.style.display = 'flex';
+      el.unmatchedTableWrap.style.display = 'block';
+
+      const uq = state.unmatchedSearchQuery.trim().toLocaleLowerCase('tr-TR');
+      const filteredUnmatched = unmatched.filter(s => {
+        if (!uq) return true;
+        const hay = `${s.depot} ${s.cinsi} ${s.rawIstif} ${s.istifNo}`.toLocaleLowerCase('tr-TR');
+        return hay.includes(uq);
+      });
+
+      if (!filteredUnmatched.length) {
+        el.unmatchedTableBody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align:center;padding:28px;color:var(--text-secondary);">
+              Arama kriterine uyan eşleşmemiş istif bulunamadı.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      el.unmatchedTableBody.innerHTML = filteredUnmatched.map((s, idx) => `
+        <tr>
+          <td class="center-col mono" style="font-weight:600;">${idx + 1}</td>
+          <td>${escapeHtml(s.depot || '—')}</td>
+          <td>${escapeHtml(s.cinsi)}</td>
+          <td class="center-col mono" style="color:var(--text-secondary);">${escapeHtml(s.rawIstif)}</td>
+          <td class="center-col mono" style="font-weight:700;">${escapeHtml(s.istifNo)}</td>
+          <td class="num-col mono">${formatInt(s.adet)}</td>
+          <td class="num-col mono">${formatM3(s.m3)}</td>
+          <td class="center-col"><span class="row-tag unmatched-excel">PDF'te Karşılığı Yok</span></td>
+        </tr>
+      `).join('');
+    }
+
     function renderAll() {
       const rows = state.workingRows;
       const hasRows = rows.length > 0;
       const multiPdf = state.loadedPdfs.length > 1;
 
       el.btnExportExcel.disabled = !hasRows;
-      el.btnReport.disabled = !hasRows;
+      el.btnReport.disabled = !hasRows && state.excelStacks.length === 0;
 
       // Metadata banner
       if (hasRows && (state.meta.bolge || state.meta.isletme || state.meta.tarih)) {
@@ -2021,7 +2251,9 @@
 
       el.kpiPresetCount.textContent = formatInt(presetRows.length);
       el.kpiFilledCount.textContent = formatInt(matchedRows.length);
-      el.kpiUnmatchedSub.textContent = `${emptyRows.length} boş / bekleyen parti`;
+      el.kpiUnmatchedSub.textContent = state.excelStacks.length > 0
+        ? `${emptyRows.length} boş parti · ${state.unmatchedStacks.length} eşleşmeyen istif`
+        : `${emptyRows.length} boş / bekleyen parti`;
       el.kpiTotals.textContent = `${formatInt(totalAdet)} / ${formatM3(totalM3)}`;
 
       el.cntAll.textContent = rows.length;
@@ -2034,14 +2266,23 @@
       if (state.excelStacks.length > 0 && emptyRows.length > 0) {
         warnings.push(`İlgili depo ve emval cinsinde yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
       }
-      if (warnings.length > 0 && hasRows) {
-        el.alertText.textContent = warnings[0];
-        el.alertStrip.classList.add('visible');
-      } else {
-        el.alertStrip.classList.remove('visible');
+      if (state.excelStacks.length > 0 && state.unmatchedStacks.length > 0) {
+        warnings.push(`Yüklenen Excel'den ${state.unmatchedStacks.length} istif PDF'teki hiçbir partiyle eşleşmedi.`);
       }
 
-      // Filter & Search
+      if (warnings.length > 0 && hasRows) {
+        el.alertText.textContent = warnings.join(' • ');
+        el.alertStrip.classList.add('visible');
+        el.btnJumpUnmatched.style.display = state.unmatchedStacks.length > 0 ? 'inline-flex' : 'none';
+      } else {
+        el.alertStrip.classList.remove('visible');
+        el.btnJumpUnmatched.style.display = 'none';
+      }
+
+      // Render Unmatched Excel Section
+      renderUnmatchedSection();
+
+      // Filter & Search Main PDF Table
       const q = state.searchQuery.trim().toLocaleLowerCase('tr-TR');
       const filtered = rows.filter(r => {
         if (state.activeFilter === 'preset' && !r.isPresetInPdf) return false;
@@ -2136,6 +2377,7 @@
 
       if (field === 'satisYeri') {
         row.satisYeri = input.value.trim();
+        syncUnmatchedAfterManualEdit();
       } else if (field === 'cinsi') {
         row.cinsi = input.value.trim();
       } else if (field === 'istifNo') {
@@ -2145,6 +2387,7 @@
         if (!row.isPresetInPdf) {
           row.status = parsed.value ? 'matched' : 'empty';
         }
+        syncUnmatchedAfterManualEdit();
       } else if (field === 'adet') {
         const raw = input.value.trim();
         row.adet = raw === '' ? null : Math.round(parseTrNumber(raw));
@@ -2157,7 +2400,7 @@
     });
 
     // =========================================================================
-    // 5. STYLED SINGLE EXCEL (.XLSX) EXPORT VIA EXCELJS
+    // 5. STYLED MULTI-SHEET EXCEL (.XLSX) EXPORT VIA EXCELJS
     // =========================================================================
     async function exportStyledExcel() {
       if (!state.workingRows.length) return;
@@ -2166,6 +2409,16 @@
       wb.creator = 'Özkan KANBUR - OGM e-Satış Dönüştürücü';
       wb.created = new Date();
 
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+
+      // -----------------------------------------------------------------------
+      // SHEET 1: Satis_Listesi (Main Auction Lot List)
+      // -----------------------------------------------------------------------
       const ws = wb.addWorksheet('Satis_Listesi', {
         views: [{ state: 'frozen', ySplit: el.chkIncludeMeta.checked ? 5 : 1 }]
       });
@@ -2174,13 +2427,6 @@
       colWidths.forEach((w, i) => {
         ws.getColumn(i + 1).width = w;
       });
-
-      const thinBorder = {
-        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-      };
 
       let headerRowNum = 1;
 
@@ -2244,7 +2490,6 @@
         to: { row: headerRowNum + state.workingRows.length, column: 7 }
       };
 
-      // Data Rows
       state.workingRows.forEach((r, idx) => {
         const rowNum = headerRowNum + 1 + idx;
         const row = ws.getRow(rowNum);
@@ -2311,6 +2556,181 @@
       sigCell.alignment = { vertical: 'middle', horizontal: 'right' };
       ws.getRow(sigRowNum).height = 20;
 
+      // -----------------------------------------------------------------------
+      // SHEET 2: Eslesmeyen_Istifler (Unmatched Stacks from Uploaded Excel)
+      // -----------------------------------------------------------------------
+      if (state.excelStacks.length > 0) {
+        const wsUnmatched = wb.addWorksheet('Eslesmeyen_Istifler', {
+          views: [{ state: 'frozen', ySplit: el.chkIncludeMeta.checked ? 5 : 1 }]
+        });
+
+        const unmatchedWidths = [10, 22, 34, 16, 14, 14, 16];
+        unmatchedWidths.forEach((w, i) => {
+          wsUnmatched.getColumn(i + 1).width = w;
+        });
+
+        let uHeaderRowNum = 1;
+
+        if (el.chkIncludeMeta.checked) {
+          wsUnmatched.mergeCells('A1:G1');
+          const ur1 = wsUnmatched.getCell('A1');
+          ur1.value = `${state.meta.bolge || 'ORMAN BÖLGE MÜDÜRLÜĞÜ'} — ${state.meta.isletme || 'ORMAN İŞLETME MÜDÜRLÜĞÜ'}`;
+          ur1.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+          ur1.alignment = { vertical: 'middle', horizontal: 'left' };
+          wsUnmatched.getRow(1).height = 24;
+
+          wsUnmatched.mergeCells('A2:G2');
+          const ur2 = wsUnmatched.getCell('A2');
+          const xlsSourceStr = state.xlsxFileName ? ` [Kaynak: ${state.xlsxFileName}]` : '';
+          ur2.value = `EXCEL'DEN PDF İLE EŞLEŞMEYEN (ARTAN) İSTİFLER LİSTESİ${xlsSourceStr}`;
+          ur2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF9F1239' } };
+          ur2.alignment = { vertical: 'middle', horizontal: 'left' };
+          wsUnmatched.getRow(2).height = 20;
+
+          wsUnmatched.mergeCells('A3:G3');
+          const ur3 = wsUnmatched.getCell('A3');
+          ur3.value = `Toplam Eşleşmeyen İstif Sayısı: ${state.unmatchedStacks.length} adet`;
+          ur3.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF475569' } };
+          wsUnmatched.getRow(3).height = 18;
+
+          uHeaderRowNum = 5;
+        }
+
+        const uHeaders = [
+          'Sıra No',
+          'Depo / Satış Yeri',
+          'Ürün Cins ve Nevi',
+          'Ham İstif No',
+          'İstif No',
+          'Adet',
+          'M³'
+        ];
+
+        const uHeaderRow = wsUnmatched.getRow(uHeaderRowNum);
+        uHeaderRow.height = 26;
+        uHeaders.forEach((title, i) => {
+          const cell = uHeaderRow.getCell(i + 1);
+          cell.value = title;
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FF881337' }
+          };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: (i === 1 || i === 2) ? 'left' : 'center',
+            wrapText: true
+          };
+          cell.border = thinBorder;
+        });
+
+        let uFooterStartRow = uHeaderRowNum + 1;
+
+        if (state.unmatchedStacks.length === 0) {
+          const emptyRowNum = uHeaderRowNum + 1;
+          wsUnmatched.mergeCells(`A${emptyRowNum}:G${emptyRowNum}`);
+          const emptyCell = wsUnmatched.getCell(`A${emptyRowNum}`);
+          emptyCell.value = 'Yüklenen Excel dosyasındaki tüm istifler PDF ilan satırlarıyla eksiksiz eşleşmiştir.';
+          emptyCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF047857' } };
+          emptyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+          wsUnmatched.getRow(emptyRowNum).height = 26;
+          uFooterStartRow = emptyRowNum + 1;
+        } else {
+          wsUnmatched.autoFilter = {
+            from: { row: uHeaderRowNum, column: 1 },
+            to: { row: uHeaderRowNum + state.unmatchedStacks.length, column: 7 }
+          };
+
+          const firstDataRow = uHeaderRowNum + 1;
+          const lastDataRow = uHeaderRowNum + state.unmatchedStacks.length;
+
+          state.unmatchedStacks.forEach((s, idx) => {
+            const rowNum = firstDataRow + idx;
+            const row = wsUnmatched.getRow(rowNum);
+            row.height = 21;
+
+            row.values = [
+              idx + 1,
+              s.depot || '',
+              s.cinsi,
+              s.rawIstif,
+              s.istifNumeric !== null ? s.istifNumeric : s.istifNo,
+              Number(s.adet) || 0,
+              Number(s.m3) || 0
+            ];
+
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              cell.font = {
+                name: 'Calibri',
+                size: 10.5,
+                bold: colNumber === 5,
+                color: { argb: 'FF0F172A' }
+              };
+              cell.border = thinBorder;
+
+              if (colNumber === 1 || colNumber === 4 || colNumber === 5) {
+                cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                if (typeof cell.value === 'number') cell.numFmt = '0';
+              } else if (colNumber === 6) {
+                cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                cell.numFmt = '#,##0';
+              } else if (colNumber === 7) {
+                cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                cell.numFmt = '#,##0.000';
+              } else {
+                cell.alignment = { vertical: 'middle', horizontal: 'left' };
+              }
+            });
+          });
+
+          // Total Row for Unmatched Stacks
+          const totalRowNum = lastDataRow + 1;
+          const totalRow = wsUnmatched.getRow(totalRowNum);
+          totalRow.height = 23;
+
+          const totalUnmatchedAdet = state.unmatchedStacks.reduce((acc, s) => acc + (Number(s.adet) || 0), 0);
+          const totalUnmatchedM3 = state.unmatchedStacks.reduce((acc, s) => acc + (Number(s.m3) || 0), 0);
+
+          totalRow.getCell(1).value = '';
+          totalRow.getCell(2).value = 'TOPLAM';
+          totalRow.getCell(3).value = `${state.unmatchedStacks.length} Eşleşmeyen İstif`;
+          totalRow.getCell(4).value = '';
+          totalRow.getCell(5).value = '';
+          totalRow.getCell(6).value = { formula: `SUM(F${firstDataRow}:F${lastDataRow})`, result: totalUnmatchedAdet };
+          totalRow.getCell(7).value = { formula: `SUM(G${firstDataRow}:G${lastDataRow})`, result: totalUnmatchedM3 };
+
+          totalRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFF1F5F9' }
+            };
+            cell.border = thinBorder;
+            if (colNumber === 6) {
+              cell.alignment = { vertical: 'middle', horizontal: 'right' };
+              cell.numFmt = '#,##0';
+            } else if (colNumber === 7) {
+              cell.alignment = { vertical: 'middle', horizontal: 'right' };
+              cell.numFmt = '#,##0.000';
+            } else {
+              cell.alignment = { vertical: 'middle', horizontal: 'left' };
+            }
+          });
+
+          uFooterStartRow = totalRowNum + 1;
+        }
+
+        const uSigRowNum = uFooterStartRow + 1;
+        wsUnmatched.mergeCells(`A${uSigRowNum}:G${uSigRowNum}`);
+        const uSigCell = wsUnmatched.getCell(`A${uSigRowNum}`);
+        uSigCell.value = 'Özkan KANBUR - Türk Mühendisliğinin Dijital Gücü';
+        uSigCell.font = { name: 'Calibri', size: 9.5, italic: true, bold: true, color: { argb: 'FF475569' } };
+        uSigCell.alignment = { vertical: 'middle', horizontal: 'right' };
+        wsUnmatched.getRow(uSigRowNum).height = 20;
+      }
+
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -2334,7 +2754,12 @@
       a.remove();
       URL.revokeObjectURL(url);
 
-      showToast('Excel dosyası başarıyla indirildi!', 'success');
+      showToast(
+        state.excelStacks.length > 0
+          ? 'Excel indirildi (Satis_Listesi + Eslesmeyen_Istifler sayfaları oluşturuldu)!'
+          : 'Excel dosyası başarıyla indirildi!',
+        'success'
+      );
     }
 
     // =========================================================================
@@ -2436,7 +2861,7 @@
         el.xlsxStatusBadge.style.color = '#06b6d4';
 
         recomputeWorkspace();
-        showToast(`İstif Excel'i işlendi: ${stacks.length} istif depo ve BR ayrımına göre sıralandı.`, 'success');
+        showToast(`İstif Excel'i işlendi: ${stacks.length} istif sıralandı (${state.unmatchedStacks.length} eşleşmeyen).`, 'success');
       } catch (err) {
         console.error(err);
         el.xlsxStatusBadge.textContent = 'Hata';
@@ -2448,6 +2873,11 @@
     el.searchInput.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderAll();
+    });
+
+    el.unmatchedSearchInput.addEventListener('input', (e) => {
+      state.unmatchedSearchQuery = e.target.value;
+      renderUnmatchedSection();
     });
 
     el.filterPills.addEventListener('click', (e) => {
@@ -2471,7 +2901,7 @@
           <td class="center-col mono" style="color:#10b981;font-weight:700;">${item.matchedCount}</td>
           <td class="center-col mono" style="color:${item.emptyCount > 0 ? '#f59e0b' : 'inherit'};font-weight:700;">${item.emptyCount}</td>
           <td class="center-col mono">${item.excelTotalCount}</td>
-          <td class="center-col mono">${item.excelUnusedCount}</td>
+          <td class="center-col mono" style="color:${item.excelUnusedCount > 0 ? '#f43f5e' : 'inherit'};font-weight:700;">${item.excelUnusedCount}</td>
         </tr>
       `).join('');
 
@@ -2513,14 +2943,17 @@
       state.basePdfRows = [];
       state.workingRows = [];
       state.excelStacks = [];
+      state.unmatchedStacks = [];
       state.reconciliation = [];
       state.duplicateWarnings = [];
       state.searchQuery = '';
+      state.unmatchedSearchQuery = '';
       state.activeFilter = 'all';
 
       el.pdfInput.value = '';
       el.xlsxInput.value = '';
       el.searchInput.value = '';
+      el.unmatchedSearchInput.value = '';
       updatePdfDropzoneUI();
 
       el.xlsxDropzone.classList.remove('loaded');
