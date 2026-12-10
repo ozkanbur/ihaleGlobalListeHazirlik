@@ -1012,7 +1012,7 @@
           <div>
             <span class="step-badge">2. Adım · İsteğe Bağlı Eşleştirme</span>
             <h2 class="drop-title">ORBİS Barkodlu İcmal / İstif Listesi (.XLSX)</h2>
-            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralayıp yüklü tüm PDF'lerdeki ilgili partilere dağıtır.</p>
+            <p class="drop-desc"><code>2026/10</code> formatındaki istif numaralarını yıl olmadan (<code>10</code>) alır, küçükten büyüğe sıralar ve depo adı ile <code>BR SD</code> ayrımına birebir uyarak partilere dağıtır.</p>
           </div>
           <div class="drop-icon-wrap" style="color: var(--accent-cyan);">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1194,8 +1194,9 @@
 
     // Application State
     const state = {
-      loadedPdfs: [],    // Array of { id, fileName, meta, rows }
+      loadedPdfs: [],       // Array of { id, fileName, meta, rows }
       xlsxFileName: '',
+      excelHasDepotCol: true,
       meta: {
         bolge: '',
         isletme: '',
@@ -1205,9 +1206,9 @@
         pdfTotalParti: null,
         pdfTotalM3: null
       },
-      basePdfRows: [],   // Combined & sequentially numbered rows across all loaded PDFs
-      workingRows: [],   // Current rows after Excel merge & inline edits
-      excelStacks: [],   // Parsed stacks from second Excel
+      basePdfRows: [],      // Combined & sequentially numbered rows across all loaded PDFs
+      workingRows: [],      // Current rows after Excel merge & inline edits
+      excelStacks: [],      // Parsed stacks from second Excel
       reconciliation: [],
       duplicateWarnings: [],
       activeFilter: 'all',
@@ -1313,11 +1314,58 @@
         .toLocaleLowerCase('tr-TR');
     }
 
-    function normalizeDepotKey(str) {
-      return String(str || '')
+    // Parse depot name into core name + strict BR (Barkodlu Son Depo) flag
+    function parseDepotInfo(raw) {
+      const cleaned = repairOgmText(raw)
+        .toLocaleLowerCase('tr-TR')
+        .replace(/[.\-_/()]+/g, ' ')
+        .replace(/\bs\s+d\b/g, 'sd')
         .replace(/\s+/g, ' ')
-        .trim()
-        .toLocaleLowerCase('tr-TR');
+        .trim();
+
+      if (!cleaned) {
+        return { normalized: '', coreName: '', hasBr: false };
+      }
+
+      const tokens = cleaned.split(' ');
+      const hasBr = tokens.some(t => t === 'br' || t === 'barkodlu');
+
+      const coreTokens = tokens.filter(
+        t => !['br', 'barkodlu', 'sd', 'son', 'depo', 'deposu', 'rampa', 'şefliği'].includes(t)
+      );
+      const coreName = coreTokens.join(' ') || cleaned;
+
+      return {
+        normalized: cleaned,
+        coreName,
+        hasBr
+      };
+    }
+
+    function getDepotGroupKey(raw) {
+      const info = parseDepotInfo(raw);
+      if (!info.normalized) return '';
+      return `${info.coreName}|${info.hasBr ? 'BR' : 'STD'}`;
+    }
+
+    // Strict depot matcher: NEVER matches BR depot with non-BR depot or different depots
+    function isDepotMatch(pdfDepotRaw, excelDepotRaw, excelHasDepotCol = true) {
+      const pdfDep = parseDepotInfo(pdfDepotRaw);
+      const xlsDep = parseDepotInfo(excelDepotRaw);
+
+      if (!excelHasDepotCol || (!pdfDep.normalized && !xlsDep.normalized)) {
+        return true;
+      }
+
+      if (!pdfDep.normalized || !xlsDep.normalized) {
+        return false;
+      }
+
+      if (pdfDep.hasBr !== xlsDep.hasBr) {
+        return false;
+      }
+
+      return pdfDep.coreName === xlsDep.coreName;
     }
 
     // Parse İstif No: strips "/" and year before it (e.g. "2026/10" -> 10)
@@ -1767,6 +1815,7 @@
       const stacks = [];
       const seenKeys = new Set();
       const duplicateWarnings = [];
+      const hasDepotCol = colMap.depot !== -1;
 
       for (let r = headerRowIdx + 1; r <= targetSheet.rowCount; r++) {
         const row = targetSheet.getRow(r);
@@ -1778,7 +1827,7 @@
         const cinsiClean = repairOgmText(rawCinsiStr);
         if (!cinsiClean || /^toplam/i.test(cinsiClean)) continue;
 
-        const depotClean = colMap.depot !== -1
+        const depotClean = hasDepotCol
           ? repairOgmText(getCellPlainText(row.getCell(colMap.depot)))
           : '';
 
@@ -1795,7 +1844,8 @@
           ? (typeof m3RawCell.value === 'number' ? m3RawCell.value : parseTrNumber(getCellPlainText(m3RawCell)))
           : 0;
 
-        const dupCheckKey = `${normalizeDepotKey(depotClean)}|${normalizeClassKey(cinsiClean)}|${parsedIstif.numeric}`;
+        const depotGroup = getDepotGroupKey(depotClean);
+        const dupCheckKey = `${depotGroup}|${normalizeClassKey(cinsiClean)}|${parsedIstif.numeric}`;
         if (seenKeys.has(dupCheckKey)) {
           duplicateWarnings.push(`Yıl temizlendikten sonra mükerrer istif tespit edildi: ${depotClean} - ${cinsiClean} - İstif No ${parsedIstif.numeric}`);
         }
@@ -1806,7 +1856,6 @@
           istifNumeric: parsedIstif.numeric,
           istifNo: String(parsedIstif.numeric),
           depot: depotClean,
-          depotKey: normalizeDepotKey(depotClean),
           cinsi: cinsiClean,
           classKey: normalizeClassKey(cinsiClean),
           adet: adetVal,
@@ -1817,11 +1866,11 @@
 
       stacks.sort((a, b) => a.istifNumeric - b.istifNumeric);
 
-      return { stacks, duplicateWarnings };
+      return { stacks, duplicateWarnings, hasDepotCol };
     }
 
     // =========================================================================
-    // 3. RECONCILE & ASSIGN STACKS TO COMBINED PDF AUCTION LOTS
+    // 3. RECONCILE & ASSIGN STACKS TO COMBINED PDF AUCTION LOTS (STRICT DEPOT)
     // =========================================================================
     function recomputeWorkspace() {
       if (!state.basePdfRows.length) {
@@ -1838,15 +1887,11 @@
         // Step A: Update rows where İstif No was ALREADY numeric in any PDF
         for (const row of rows) {
           if (row.isPresetInPdf && row.istifNumeric !== null) {
-            const rowDepotKey = normalizeDepotKey(row.satisYeri);
-
-            let matchIdx = stacks.findIndex(
-              s => !s.used && s.istifNumeric === row.istifNumeric &&
-                   (!s.depotKey || !rowDepotKey || s.depotKey === rowDepotKey)
+            const matchIdx = stacks.findIndex(
+              s => !s.used &&
+                   s.istifNumeric === row.istifNumeric &&
+                   isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
             );
-            if (matchIdx === -1) {
-              matchIdx = stacks.findIndex(s => !s.used && s.istifNumeric === row.istifNumeric);
-            }
             if (matchIdx !== -1) {
               stacks[matchIdx].used = true;
               row.adet = stacks[matchIdx].adet;
@@ -1857,20 +1902,17 @@
         }
 
         // Step B: Assign smallest available İstif No to empty (formerly GLB) PDF rows
+        // Strictly enforces depot name + BR (Barkodlu) match; never borrows from another depot
         for (const row of rows) {
           if (row.isPresetInPdf) continue;
 
-          const rowDepotKey = normalizeDepotKey(row.satisYeri);
           const rowClassKey = normalizeClassKey(row.cinsi);
 
-          let matchIdx = stacks.findIndex(
-            s => !s.used && s.classKey === rowClassKey &&
-                 (!s.depotKey || !rowDepotKey || s.depotKey === rowDepotKey)
+          const matchIdx = stacks.findIndex(
+            s => !s.used &&
+                 s.classKey === rowClassKey &&
+                 isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
           );
-
-          if (matchIdx === -1) {
-            matchIdx = stacks.findIndex(s => !s.used && s.classKey === rowClassKey);
-          }
 
           if (matchIdx !== -1) {
             const st = stacks[matchIdx];
@@ -1899,7 +1941,7 @@
       const summaryMap = new Map();
 
       const ensureEntry = (depot, cinsi) => {
-        const key = `${normalizeDepotKey(depot)}||${normalizeClassKey(cinsi)}`;
+        const key = `${getDepotGroupKey(depot)}||${normalizeClassKey(cinsi)}`;
         if (!summaryMap.has(key)) {
           summaryMap.set(key, {
             depot: depot || '—',
@@ -1990,7 +2032,7 @@
       // Warning banner
       const warnings = [...state.duplicateWarnings];
       if (state.excelStacks.length > 0 && emptyRows.length > 0) {
-        warnings.push(`İkinci Excel'de yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
+        warnings.push(`İlgili depo ve emval cinsinde yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
       }
       if (warnings.length > 0 && hasRows) {
         el.alertText.textContent = warnings[0];
@@ -2345,7 +2387,6 @@
             continue;
           }
 
-          // Replace if same filename already loaded, otherwise append
           const existingIdx = state.loadedPdfs.findIndex(d => d.fileName === file.name);
           const docEntry = {
             id: `${file.name}_${file.size}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2382,11 +2423,12 @@
       try {
         el.xlsxStatusBadge.textContent = 'İşleniyor...';
         const buf = await file.arrayBuffer();
-        const { stacks, duplicateWarnings } = await parseStackExcel(buf);
+        const { stacks, duplicateWarnings, hasDepotCol } = await parseStackExcel(buf);
 
         state.xlsxFileName = file.name;
         state.excelStacks = stacks;
         state.duplicateWarnings = duplicateWarnings;
+        state.excelHasDepotCol = hasDepotCol;
 
         el.xlsxDropzone.classList.add('loaded');
         el.xlsxFileName.textContent = file.name;
@@ -2394,7 +2436,7 @@
         el.xlsxStatusBadge.style.color = '#06b6d4';
 
         recomputeWorkspace();
-        showToast(`İstif Excel'i işlendi: ${stacks.length} istif küçükten büyüğe sıralandı.`, 'success');
+        showToast(`İstif Excel'i işlendi: ${stacks.length} istif depo ve BR ayrımına göre sıralandı.`, 'success');
       } catch (err) {
         console.error(err);
         el.xlsxStatusBadge.textContent = 'Hata';
@@ -2435,7 +2477,7 @@
 
       el.reportModalBody.innerHTML = `
         <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px;">
-          Her emval cinsi için yüklü ilanlardaki toplam parti adedi ile Excel'deki istif adetlerinin karşılaştırmasıdır.
+          Her depo (BR SD ve SD ayrı olmak üzere) ve emval cinsi için ilandaki parti adedi ile Excel'deki istif adetlerinin karşılaştırmasıdır.
         </p>
         <div class="table-wrap" style="max-height:420px;">
           <table>
@@ -2466,6 +2508,7 @@
     el.btnReset.addEventListener('click', () => {
       state.loadedPdfs = [];
       state.xlsxFileName = '';
+      state.excelHasDepotCol = true;
       state.meta = { bolge: '', isletme: '', tarih: '', saat: '', yer: '', pdfTotalParti: null, pdfTotalM3: null };
       state.basePdfRows = [];
       state.workingRows = [];
