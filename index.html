@@ -390,6 +390,44 @@
       max-width: 310px;
     }
 
+    /* Target Depot Fallback Selector inside Excel Card */
+    .target-depot-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      font-size: 0.78rem;
+      color: #fbbf24;
+      flex-wrap: wrap;
+    }
+    html.light .target-depot-bar {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .target-depot-bar.visible {
+      display: flex;
+    }
+
+    .depot-select {
+      background: var(--bg-surface-solid);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+    .depot-select:focus {
+      border-color: var(--accent-emerald);
+    }
+
     /* Multi-PDF Chips Container */
     .pdf-chips-list {
       display: none;
@@ -1069,7 +1107,7 @@
           <div>
             <span class="step-badge emerald">1. Adım · Çoklu İlan Belgesi</span>
             <h2 class="drop-title">OGM e-Satış Satış Öncesi Bilgi Cetveli (.PDF)</h2>
-            <p class="drop-desc">1 veya birden fazla ilan PDF'ini aynı anda ya da peş peşe sürükleyin. Tüm partiler tek listede birleştirilir, <code>GLB</code> değerleri silinir ve önceden ilana çıkmış istifler sarı renklenir.</p>
+            <p class="drop-desc">1 veya birden fazla ilan PDF'ini aynı anda ya da peş peşe sürükleyin. Tüm partiler Parti No sırasıyla tek listede birleştirilir, <code>GLB</code> değerleri silinir ve önceden ilana çıkmış istifler sarı renklenir.</p>
           </div>
           <div class="drop-icon-wrap">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1099,6 +1137,15 @@
             </svg>
           </div>
         </div>
+
+        <!-- Target Depot Selector (shown only when Excel lacks a depot column/values) -->
+        <div class="target-depot-bar" id="targetDepotBar">
+          <span><strong>Depo sütunu yok/boş:</strong> Bu Excel hangi depoya yazılacak?</span>
+          <select class="depot-select" id="excelTargetDepotSelect">
+            <option value="">-- Hedef Depo Seçin (Karışmayı Önler) --</option>
+          </select>
+        </div>
+
         <div class="file-status-bar">
           <span class="file-name-tag" id="xlsxFileName">Henüz Excel seçilmedi (sadece PDF çevirisi için boş bırakabilirsiniz)</span>
           <span id="xlsxStatusBadge" style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">Opsiyonel</span>
@@ -1326,6 +1373,7 @@
       loadedPdfs: [],         // Array of { id, fileName, meta, rows }
       xlsxFileName: '',
       excelHasDepotCol: true,
+      selectedFallbackDepot: '', // Explicit target depot if Excel has empty/missing depot cells
       meta: {
         bolge: '',
         isletme: '',
@@ -1335,7 +1383,7 @@
         pdfTotalParti: null,
         pdfTotalM3: null
       },
-      basePdfRows: [],        // Combined & sequentially numbered rows across all loaded PDFs
+      basePdfRows: [],        // Combined & Parti-sorted rows across all loaded PDFs
       workingRows: [],        // Current rows after Excel merge & inline edits
       excelStacks: [],        // Parsed stacks from second Excel
       unmatchedStacks: [],    // Stacks from Excel that did NOT match any PDF row
@@ -1358,6 +1406,8 @@
       xlsxInput: document.getElementById('xlsxInput'),
       xlsxFileName: document.getElementById('xlsxFileName'),
       xlsxStatusBadge: document.getElementById('xlsxStatusBadge'),
+      targetDepotBar: document.getElementById('targetDepotBar'),
+      excelTargetDepotSelect: document.getElementById('excelTargetDepotSelect'),
 
       metaBanner: document.getElementById('metaBanner'),
       metaBolge: document.getElementById('metaBolge'),
@@ -1419,7 +1469,7 @@
         div.style.transform = 'translateY(8px)';
         div.style.transition = 'all 0.2s ease';
         setTimeout(() => div.remove(), 220);
-      }, 3400);
+      }, 3600);
     }
 
     function escapeHtml(str) {
@@ -1490,12 +1540,36 @@
       return `${info.coreName}|${info.hasBr ? 'BR' : 'STD'}`;
     }
 
-    // Strict depot matcher: NEVER matches BR depot with non-BR depot or different depots
-    function isDepotMatch(pdfDepotRaw, excelDepotRaw, excelHasDepotCol = true) {
-      const pdfDep = parseDepotInfo(pdfDepotRaw);
-      const xlsDep = parseDepotInfo(excelDepotRaw);
+    // Get distinct depot names currently present in loaded PDFs
+    function getUniquePdfDepots() {
+      const seen = new Map();
+      for (const r of state.basePdfRows) {
+        const label = (r.satisYeri || '').trim();
+        if (!label) continue;
+        const key = getDepotGroupKey(label);
+        if (!seen.has(key)) {
+          seen.set(key, label);
+        }
+      }
+      return Array.from(seen.values());
+    }
 
-      if (!excelHasDepotCol || (!pdfDep.normalized && !xlsDep.normalized)) {
+    // Resolve effective Excel depot (uses explicit fallback dropdown if Excel row depot is empty)
+    function getEffectiveExcelDepot(excelDepotRaw) {
+      const trimmed = (excelDepotRaw || '').trim();
+      if (trimmed) return trimmed;
+      const pdfDepots = getUniquePdfDepots();
+      if (pdfDepots.length === 1) return pdfDepots[0];
+      return state.selectedFallbackDepot || '';
+    }
+
+    // Strict depot matcher: NEVER blindly assigns depot-less Excel rows when multiple PDF depots exist
+    function isDepotMatch(pdfDepotRaw, excelDepotRaw) {
+      const effectiveExcelDepot = getEffectiveExcelDepot(excelDepotRaw);
+      const pdfDep = parseDepotInfo(pdfDepotRaw);
+      const xlsDep = parseDepotInfo(effectiveExcelDepot);
+
+      if (!pdfDep.normalized && !xlsDep.normalized) {
         return true;
       }
 
@@ -1814,7 +1888,7 @@
       return { meta, rows: extractedRows };
     }
 
-    // Merge all loaded PDFs into unified sequential rows and combined metadata
+    // Merge all loaded PDFs sorted deterministically by Parti No
     function rebuildBasePdfRows() {
       const combinedRows = [];
       const bolgeSet = new Set();
@@ -1838,18 +1912,27 @@
         }
 
         for (const r of pdfDoc.rows) {
-          combinedRows.push({
-            ...r,
-            siraNo: combinedRows.length + 1
-          });
+          combinedRows.push({ ...r });
         }
       }
+
+      // Deterministic Parti No ascending sort regardless of PDF drop order
+      combinedRows.sort((a, b) => {
+        const pa = typeof a.partiNo === 'number' ? a.partiNo : parseInt(String(a.partiNo), 10);
+        const pb = typeof b.partiNo === 'number' ? b.partiNo : parseInt(String(b.partiNo), 10);
+        if (isFinite(pa) && isFinite(pb)) return pa - pb;
+        return 0;
+      });
+
+      combinedRows.forEach((r, i) => {
+        r.siraNo = i + 1;
+      });
 
       state.basePdfRows = combinedRows;
       state.meta = {
         bolge: Array.from(bolgeSet).join(' / '),
         isletme: Array.from(isletmeSet).join(' / '),
-        tarih: Array.from(tarihSaatSet).join(' | '),
+        tarih: Array.from(tarihSaatSet).sort().join(' | '),
         saat: '',
         yer: Array.from(yerSet).join(' / '),
         pdfTotalParti: allDeclared && state.loadedPdfs.length > 0 ? sumDeclaredParti : null,
@@ -1857,6 +1940,7 @@
       };
 
       updatePdfDropzoneUI();
+      refreshTargetDepotSelector();
     }
 
     function updatePdfDropzoneUI() {
@@ -1887,6 +1971,44 @@
       el.pdfStatusBadge.textContent = `${state.basePdfRows.length} Parti Hazır`;
       el.pdfStatusBadge.style.color = '#10b981';
     }
+
+    // Show/Populate Target Depot selector when Excel has missing/blank depot info & PDFs have 2+ depots
+    function refreshTargetDepotSelector() {
+      const hasDepotlessStacks = state.excelStacks.some(s => !(s.depot || '').trim());
+      const pdfDepots = getUniquePdfDepots();
+
+      if (hasDepotlessStacks && pdfDepots.length > 1) {
+        const prev = state.selectedFallbackDepot;
+        el.excelTargetDepotSelect.innerHTML =
+          `<option value="">-- Hedef Depo Seçin (Karışmayı Önler) --</option>` +
+          pdfDepots.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+
+        if (prev && pdfDepots.includes(prev)) {
+          el.excelTargetDepotSelect.value = prev;
+        } else {
+          state.selectedFallbackDepot = '';
+          el.excelTargetDepotSelect.value = '';
+        }
+        el.targetDepotBar.classList.add('visible');
+      } else {
+        el.targetDepotBar.classList.remove('visible');
+        if (pdfDepots.length === 1) {
+          state.selectedFallbackDepot = pdfDepots[0];
+        } else {
+          state.selectedFallbackDepot = '';
+        }
+      }
+    }
+
+    el.targetDepotBar.addEventListener('click', (e) => e.stopPropagation());
+    el.excelTargetDepotSelect.addEventListener('change', (e) => {
+      e.stopPropagation();
+      state.selectedFallbackDepot = e.target.value;
+      recomputeWorkspace();
+      if (state.selectedFallbackDepot) {
+        showToast(`Depo bilgisi olmayan istifler yalnızca "${state.selectedFallbackDepot}" deposuna eşleştirildi.`, 'success');
+      }
+    });
 
     // Handle removing an individual PDF chip without triggering file dialog
     el.pdfChipsList.addEventListener('click', (e) => {
@@ -1921,7 +2043,7 @@
               .trim()
               .toLocaleLowerCase('tr-TR');
             if (!val) return;
-            if (/rampa|sondepo|son depo|satış yeri|depo/.test(val)) map.depot = colNumber;
+            if (/rampa|sondepo|son depo|satış yeri|depo|istif yeri|teslim yeri|kabul yeri/.test(val)) map.depot = colNumber;
             else if (/istif/.test(val)) map.istif = colNumber;
             else if (/cins|nevi|ürün/.test(val)) map.cinsi = colNumber;
             else if (/adet/.test(val)) map.adet = colNumber;
@@ -1952,6 +2074,29 @@
 
       if (!colMap) {
         throw new Error("Excel dosyasında 'İstif No', 'Ürün Cins ve Nevi', 'Adet' ve 'Miktar/M³' başlıkları bulunamadı.");
+      }
+
+      // Fallback column content scan if depot header wasn't explicitly named
+      if (colMap.depot === -1) {
+        const usedCols = new Set([colMap.istif, colMap.cinsi, colMap.adet, colMap.m3]);
+        const scanEnd = Math.min(targetSheet.rowCount, headerRowIdx + 30);
+        for (let c = 1; c <= targetSheet.columnCount; c++) {
+          if (usedCols.has(c)) continue;
+          let depotHits = 0;
+          let nonEmpty = 0;
+          for (let r = headerRowIdx + 1; r <= scanEnd; r++) {
+            const txt = getCellPlainText(targetSheet.getRow(r).getCell(c)).trim();
+            if (!txt) continue;
+            nonEmpty++;
+            if (/\b(sd|rmp|rampa|depo|deposu|br)\b/i.test(txt)) {
+              depotHits++;
+            }
+          }
+          if (nonEmpty > 0 && depotHits / nonEmpty >= 0.3) {
+            colMap.depot = c;
+            break;
+          }
+        }
       }
 
       const stacks = [];
@@ -1989,7 +2134,7 @@
         const depotGroup = getDepotGroupKey(depotClean);
         const dupCheckKey = `${depotGroup}|${normalizeClassKey(cinsiClean)}|${parsedIstif.numeric}`;
         if (seenKeys.has(dupCheckKey)) {
-          duplicateWarnings.push(`Yıl temizlendikten sonra mükerrer istif tespit edildi: ${depotClean} - ${cinsiClean} - İstif No ${parsedIstif.numeric}`);
+          duplicateWarnings.push(`Yıl temizlendikten sonra mükerrer istif tespit edildi: ${depotClean || '(Depo Boş)'} - ${cinsiClean} - İstif No ${parsedIstif.numeric}`);
         }
         seenKeys.add(dupCheckKey);
 
@@ -2033,7 +2178,7 @@
             const matchIdx = stacks.findIndex(
               s => !s.used &&
                    s.istifNumeric === row.istifNumeric &&
-                   isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
+                   isDepotMatch(row.satisYeri, s.depot)
             );
             if (matchIdx !== -1) {
               stacks[matchIdx].used = true;
@@ -2045,7 +2190,6 @@
         }
 
         // Step B: Assign smallest available İstif No to empty (formerly GLB) PDF rows
-        // Strictly enforces depot name + BR (Barkodlu) match; never borrows from another depot
         for (const row of rows) {
           if (row.isPresetInPdf) continue;
 
@@ -2054,7 +2198,7 @@
           const matchIdx = stacks.findIndex(
             s => !s.used &&
                  s.classKey === rowClassKey &&
-                 isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
+                 isDepotMatch(row.satisYeri, s.depot)
           );
 
           if (matchIdx !== -1) {
@@ -2093,7 +2237,7 @@
         const matchIdx = stacks.findIndex(
           s => !s.used &&
                s.istifNumeric === row.istifNumeric &&
-               isDepotMatch(row.satisYeri, s.depot, state.excelHasDepotCol)
+               isDepotMatch(row.satisYeri, s.depot)
         );
         if (matchIdx !== -1) {
           stacks[matchIdx].used = true;
@@ -2107,10 +2251,11 @@
       const summaryMap = new Map();
 
       const ensureEntry = (depot, cinsi) => {
-        const key = `${getDepotGroupKey(depot)}||${normalizeClassKey(cinsi)}`;
+        const effDepot = depot || '(Depo Seçilmedi)';
+        const key = `${getDepotGroupKey(effDepot)}||${normalizeClassKey(cinsi)}`;
         if (!summaryMap.has(key)) {
           summaryMap.set(key, {
-            depot: depot || '—',
+            depot: effDepot,
             cinsi: cinsi || '—',
             pdfCount: 0,
             presetCount: 0,
@@ -2132,7 +2277,8 @@
       }
 
       for (const s of stacks) {
-        const item = ensureEntry(s.depot, s.cinsi);
+        const eff = getEffectiveExcelDepot(s.depot);
+        const item = ensureEntry(eff, s.cinsi);
         item.excelTotalCount++;
         if (!s.used) item.excelUnusedCount++;
       }
@@ -2179,7 +2325,8 @@
       const uq = state.unmatchedSearchQuery.trim().toLocaleLowerCase('tr-TR');
       const filteredUnmatched = unmatched.filter(s => {
         if (!uq) return true;
-        const hay = `${s.depot} ${s.cinsi} ${s.rawIstif} ${s.istifNo}`.toLocaleLowerCase('tr-TR');
+        const effDep = getEffectiveExcelDepot(s.depot);
+        const hay = `${effDep} ${s.cinsi} ${s.rawIstif} ${s.istifNo}`.toLocaleLowerCase('tr-TR');
         return hay.includes(uq);
       });
 
@@ -2193,18 +2340,21 @@
         return;
       }
 
-      el.unmatchedTableBody.innerHTML = filteredUnmatched.map((s, idx) => `
-        <tr>
-          <td class="center-col mono" style="font-weight:600;">${idx + 1}</td>
-          <td>${escapeHtml(s.depot || '—')}</td>
-          <td>${escapeHtml(s.cinsi)}</td>
-          <td class="center-col mono" style="color:var(--text-secondary);">${escapeHtml(s.rawIstif)}</td>
-          <td class="center-col mono" style="font-weight:700;">${escapeHtml(s.istifNo)}</td>
-          <td class="num-col mono">${formatInt(s.adet)}</td>
-          <td class="num-col mono">${formatM3(s.m3)}</td>
-          <td class="center-col"><span class="row-tag unmatched-excel">PDF'te Karşılığı Yok</span></td>
-        </tr>
-      `).join('');
+      el.unmatchedTableBody.innerHTML = filteredUnmatched.map((s, idx) => {
+        const displayDepot = getEffectiveExcelDepot(s.depot) || '(Depo Belirtilmemiş)';
+        return `
+          <tr>
+            <td class="center-col mono" style="font-weight:600;">${idx + 1}</td>
+            <td>${escapeHtml(displayDepot)}</td>
+            <td>${escapeHtml(s.cinsi)}</td>
+            <td class="center-col mono" style="color:var(--text-secondary);">${escapeHtml(s.rawIstif)}</td>
+            <td class="center-col mono" style="font-weight:700;">${escapeHtml(s.istifNo)}</td>
+            <td class="num-col mono">${formatInt(s.adet)}</td>
+            <td class="num-col mono">${formatM3(s.m3)}</td>
+            <td class="center-col"><span class="row-tag unmatched-excel">PDF'te Karşılığı Yok</span></td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderAll() {
@@ -2263,11 +2413,19 @@
 
       // Warning banner
       const warnings = [...state.duplicateWarnings];
-      if (state.excelStacks.length > 0 && emptyRows.length > 0) {
-        warnings.push(`İlgili depo ve emval cinsinde yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
-      }
-      if (state.excelStacks.length > 0 && state.unmatchedStacks.length > 0) {
-        warnings.push(`Yüklenen Excel'den ${state.unmatchedStacks.length} istif PDF'teki hiçbir partiyle eşleşmedi.`);
+      const needsFallbackChoice = state.excelStacks.some(s => !(s.depot || '').trim()) &&
+                                  getUniquePdfDepots().length > 1 &&
+                                  !state.selectedFallbackDepot;
+
+      if (needsFallbackChoice) {
+        warnings.unshift("Yüklenen Excel'de Depo/Satış Yeri bilgisi bulunamadı. Yanlış depoya yazılmaması için Excel kutusundan hedef depoyu seçin.");
+      } else {
+        if (state.excelStacks.length > 0 && emptyRows.length > 0) {
+          warnings.push(`İlgili depo ve emval cinsinde yeterli istif bulunmadığı için ${emptyRows.length} parti boş kaldı.`);
+        }
+        if (state.excelStacks.length > 0 && state.unmatchedStacks.length > 0) {
+          warnings.push(`Yüklenen Excel'den ${state.unmatchedStacks.length} istif PDF'teki hiçbir partiyle eşleşmedi.`);
+        }
       }
 
       if (warnings.length > 0 && hasRows) {
@@ -2652,7 +2810,7 @@
 
             row.values = [
               idx + 1,
-              s.depot || '',
+              getEffectiveExcelDepot(s.depot) || '',
               s.cinsi,
               s.rawIstif,
               s.istifNumeric !== null ? s.istifNumeric : s.istifNo,
@@ -2854,14 +3012,22 @@
         state.excelStacks = stacks;
         state.duplicateWarnings = duplicateWarnings;
         state.excelHasDepotCol = hasDepotCol;
+        state.selectedFallbackDepot = '';
 
         el.xlsxDropzone.classList.add('loaded');
         el.xlsxFileName.textContent = file.name;
         el.xlsxStatusBadge.textContent = `${stacks.length} İstif Sıralandı`;
         el.xlsxStatusBadge.style.color = '#06b6d4';
 
+        refreshTargetDepotSelector();
         recomputeWorkspace();
-        showToast(`İstif Excel'i işlendi: ${stacks.length} istif sıralandı (${state.unmatchedStacks.length} eşleşmeyen).`, 'success');
+
+        const hasDepotless = stacks.some(s => !(s.depot || '').trim()) && getUniquePdfDepots().length > 1;
+        if (hasDepotless) {
+          showToast(`Excel'de depo sütunu bulunamadı: yanlış depoya yazılmaması için hedef depoyu seçin.`, 'warn');
+        } else {
+          showToast(`İstif Excel'i işlendi: ${stacks.length} istif sıralandı (${state.unmatchedStacks.length} eşleşmeyen).`, 'success');
+        }
       } catch (err) {
         console.error(err);
         el.xlsxStatusBadge.textContent = 'Hata';
@@ -2939,6 +3105,7 @@
       state.loadedPdfs = [];
       state.xlsxFileName = '';
       state.excelHasDepotCol = true;
+      state.selectedFallbackDepot = '';
       state.meta = { bolge: '', isletme: '', tarih: '', saat: '', yer: '', pdfTotalParti: null, pdfTotalM3: null };
       state.basePdfRows = [];
       state.workingRows = [];
@@ -2954,6 +3121,7 @@
       el.xlsxInput.value = '';
       el.searchInput.value = '';
       el.unmatchedSearchInput.value = '';
+      el.targetDepotBar.classList.remove('visible');
       updatePdfDropzoneUI();
 
       el.xlsxDropzone.classList.remove('loaded');
